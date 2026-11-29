@@ -7,6 +7,10 @@ public final class ConsoleBiblioteca {
     private final Scanner entrada;
     private final PrintStream saida;
     private final com.imd.service.AcervoService acervo;
+    private final com.imd.repository.UsuarioRepository usuarios = new com.imd.repository.UsuarioRepository(
+        com.imd.infraestrutura.banco.FabricaConexoes.padrao());
+    private final com.imd.service.AutenticacaoService autenticacao = new com.imd.service.AutenticacaoService(usuarios);
+    private final com.imd.service.UsuarioService usuarioService = new com.imd.service.UsuarioService(usuarios);
 
     public ConsoleBiblioteca(Scanner entrada, PrintStream saida) {
         this(entrada, saida, new com.imd.service.AcervoService(new com.imd.repository.AcervoRepository(
@@ -21,6 +25,14 @@ public final class ConsoleBiblioteca {
 
     public void executar() {
         saida.println("Sistema de Biblioteca — base inicial LP II");
+
+        //cria usuario inicial
+        try {
+            usuarioService.garantirBibliotecarioInicial("Administrador", "admin@biblioteca.com", "admin123", "0001");
+        } catch (java.sql.SQLException e) {
+            saida.println("Não foi possível preparar o usuário inicial.");
+        }
+
         while (true) {
             saida.println("""
 
@@ -34,7 +46,7 @@ public final class ConsoleBiblioteca {
                     """);
             switch (lerOpcao()) {
                 case "0" -> { saida.println("Até logo!"); return; }
-                case "1" -> menuPendente("Usuários e acesso", "Login e logout", "Gestão de usuários (CRUD)", "Permissões por perfil");
+                case "1" -> new ConsoleUsuarios(entrada, saida, autenticacao, usuarioService).executar();
                 case "2" -> new ConsoleAcervo(entrada, saida, acervo).executar();
                 case "3" -> menuPendente("Empréstimos e multas", "Emprestar material", "Devolver livro físico",
                         "Revogar acesso de e-book", "Renovar empréstimo", "Consultar empréstimos e multas", "Quitar multa");
