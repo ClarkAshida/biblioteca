@@ -1,4 +1,4 @@
-package com.imd.model;
+package com.imd.enums;
 
 import java.util.EnumSet;
 import java.util.Set;

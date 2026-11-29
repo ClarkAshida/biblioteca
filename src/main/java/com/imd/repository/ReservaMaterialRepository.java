@@ -1,5 +1,8 @@
 package com.imd.repository;
 
+import com.imd.model.reserva.ReservaMaterial;
+import com.imd.enums.StatusReservaMaterial;
+
 import java.util.List;
 import java.util.Optional;
 
