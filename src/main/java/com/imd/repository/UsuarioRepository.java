@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
-/** Persistência de usuários; não realiza login nem regras de permissão. */
+
 public final class UsuarioRepository {
     private static final int VIOLACAO_UNICIDADE = 23505;
 
@@ -101,7 +101,7 @@ public final class UsuarioRepository {
         return usuario;
     }
 
-    /** E-mail ou matrícula repetidos viram exceção do domínio; o resto segue como SQLException. */
+    //email repetido
     private SQLException verificarUnicidade(SQLException e) {
         if (e.getErrorCode() == VIOLACAO_UNICIDADE) {
             throw new EmailJaCadastradoException("E-mail ou matrícula já cadastrados.");
