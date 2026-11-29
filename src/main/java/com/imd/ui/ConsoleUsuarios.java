@@ -1,7 +1,6 @@
 package com.imd.ui;
 
 import com.imd.exception.BibliotecaException;
-import com.imd.exception.CredenciaisInvalidasException;
 import com.imd.model.usuario.*;
 import com.imd.service.AutenticacaoService;
 import com.imd.service.UsuarioService;
@@ -13,8 +12,6 @@ import java.util.Scanner;
 import java.util.stream.Collectors;
 
 public final class ConsoleUsuarios {
-    private static final int MAX_TENTATIVAS = 3;
-
     private final Scanner entrada;
     private final PrintStream saida;
     private final AutenticacaoService autenticacao;
@@ -32,64 +29,42 @@ public final class ConsoleUsuarios {
 
     public void executar() {
         while (true) {
-            saida.println(autenticacao.estaLogado()
-                ? "\nLogado como: " + autenticacao.getUsuarioLogado().getNome()
-                : "\nNenhum usuário logado.");
+            Tela.limpar(saida);
             saida.println("""
-                    Usuários e acesso
-                    1 - Login
-                    2 - Logout
-                    3 - Listar usuários
-                    4 - Cadastrar usuário
-                    5 - Editar usuário
-                    6 - Excluir usuário
-                    7 - Conceder perfil de bibliotecário
+                    Usuários
+                    1 - Listar usuários
+                    2 - Cadastrar usuário
+                    3 - Editar usuário
+                    4 - Excluir usuário
+                    5 - Conceder perfil de bibliotecário
                     0 - Voltar
                     """);
             try {
-                switch (ler("Opção")) {
-                    case "0" -> { return; }
-                    case "1" -> login();
-                    case "2" -> logout();
-                    case "3" -> listar();
-                    case "4" -> cadastrar();
-                    case "5" -> editar();
-                    case "6" -> {
+                String opcao = ler("Opção");
+                if (opcao.equals("0")) return;
+                saida.println();
+                switch (opcao) {
+                    case "1" -> listar();
+                    case "2" -> cadastrar();
+                    case "3" -> editar();
+                    case "4" -> {
                         service.remover(autenticacao.getUsuarioLogado(), Long.parseLong(ler("ID")));
                         saida.println("Usuário excluído.");
                     }
-                    case "7" -> {
+                    case "5" -> {
                         service.concederPerfilBibliotecario(autenticacao.getUsuarioLogado(), Long.parseLong(ler("ID")));
                         saida.println("Perfil de bibliotecário concedido.");
                     }
                     default -> saida.println("Opção inválida.");
                 }
             } catch (NoSuchElementException e) { return;
+            } catch (NumberFormatException e) { saida.println("Entrada inválida: digite um número.");
             } catch (IllegalArgumentException e) { saida.println("Entrada inválida: " + e.getMessage());
             } catch (BibliotecaException e) { saida.println(e.getMessage());
-            } catch (SQLException e) {
-                saida.println("Operação recusada pelo banco: verifique e-mail ou matrícula duplicados e vínculos com empréstimos e reservas.");
+            } catch (SQLException e) { saida.println("Erro no banco de dados: " + e.getMessage());
             }
+            Tela.pausar(entrada, saida);
         }
-    }
-
-    private void login() throws SQLException {
-        for (int tentativa = 1; tentativa <= MAX_TENTATIVAS; tentativa++) {
-            String email = ler("E-mail"), senha = ler("Senha");
-            try {
-                saida.println("Bem-vindo, " + autenticacao.login(email, senha).getNome() + "!");
-                return;
-            } catch (CredenciaisInvalidasException e) {
-                saida.println(e.getMessage() + " (tentativa " + tentativa + " de " + MAX_TENTATIVAS + ")");
-            }
-        }
-        saida.println("Número máximo de tentativas atingido.");
-    }
-
-    private void logout() {
-        if (!autenticacao.estaLogado()) { saida.println("Nenhum usuário logado."); return; }
-        autenticacao.logout();
-        saida.println("Sessão encerrada.");
     }
 
     private void listar() throws SQLException {
