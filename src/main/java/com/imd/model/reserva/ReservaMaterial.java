@@ -1,75 +1,76 @@
 package com.imd.model.reserva;
 
+import com.imd.exception.ReservaInvalidaException;
 import com.imd.enums.StatusReservaMaterial;
-import com.imd.model.acervo.Material;
-import com.imd.model.usuario.Leitor;
 
-import java.time.LocalDateTime;
+import java.time.Duration;
+import java.time.Instant;
 
+/** Reserva de um livro físico ou e-book por um leitor, ocupando uma posição na fila de espera. */
 public class ReservaMaterial {
 
-    private Long id;
-    private LocalDateTime dataSolicitacao;
-    private int posicaoFila;
-    private LocalDateTime prazoRetirada;
-    private StatusReservaMaterial status;
-    private Leitor leitor;
-    private Material material;
+    private final long id;
+    private final long leitorId;
+    private final long materialId;
+    private final Instant dataSolicitacao;
+    private Instant prazoRetirada; // definido apenas quando fica DISPONIVEL
+    private StatusReservaMaterial status = StatusReservaMaterial.AGUARDANDO;
 
-    public ReservaMaterial(Long id, Leitor leitor, Material material, LocalDateTime dataSolicitacao, int posicaoFila) {
+    public ReservaMaterial(long id, long leitorId, long materialId, Instant dataSolicitacao) {
         this.id = id;
-        this.leitor = leitor;
-        this.material = material;
+        this.leitorId = leitorId;
+        this.materialId = materialId;
         this.dataSolicitacao = dataSolicitacao;
-        this.posicaoFila = posicaoFila;
-        this.status = StatusReservaMaterial.AGUARDANDO;
     }
 
-    public void disponibilizar() {
-        // TODO: Disponibilizar o material respeitando a fila FIFO e definir o prazo de retirada.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+    /** Material liberado para este leitor: ele tem {@code prazo} para realizar o empréstimo. */
+    public void disponibilizar(Instant agora, Duration prazo) {
+        transitarPara(StatusReservaMaterial.DISPONIVEL);
+        this.prazoRetirada = agora.plus(prazo);
     }
 
-    public void concluir() {
-        // TODO: Concluir a reserva após a retirada do material.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+    /** O leitor realizou o empréstimo dentro do prazo. */
+    public void concluir(Instant agora) {
+        if (prazoVencido(agora)) {
+            throw new ReservaInvalidaException("O prazo de retirada da reserva " + id + " já venceu.");
+        }
+        transitarPara(StatusReservaMaterial.CONCLUIDA);
     }
 
-    public void expirar() {
-        // TODO: Expirar a oportunidade de retirada e encaminhar a fila.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
-    }
-
+    /** O leitor saiu da fila (ou desistiu da retirada). */
     public void cancelar() {
-        // TODO: Validar e cancelar a reserva do material.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+        transitarPara(StatusReservaMaterial.CANCELADA);
     }
 
-    public Long getId() {
-        return id;
+    /** O prazo de retirada acabou sem empréstimo. */
+    public void expirar() {
+        transitarPara(StatusReservaMaterial.EXPIRADA);
     }
 
-    public LocalDateTime getDataSolicitacao() {
-        return dataSolicitacao;
+    public boolean prazoVencido(Instant agora) {
+        return status == StatusReservaMaterial.DISPONIVEL
+            && prazoRetirada != null
+            && !agora.isBefore(prazoRetirada);
     }
 
-    public int getPosicaoFila() {
-        return posicaoFila;
+    private void transitarPara(StatusReservaMaterial destino) {
+        if (!status.podeIrPara(destino)) {
+            throw new ReservaInvalidaException(
+                "Reserva " + id + ": transição inválida de " + status + " para " + destino + ".");
+        }
+        this.status = destino;
     }
 
-    public LocalDateTime getPrazoRetirada() {
-        return prazoRetirada;
-    }
+    public long getId() { return id; }
+    public long getLeitorId() { return leitorId; }
+    public long getMaterialId() { return materialId; }
+    public Instant getDataSolicitacao() { return dataSolicitacao; }
+    public Instant getPrazoRetirada() { return prazoRetirada; }
+    public StatusReservaMaterial getStatus() { return status; }
 
-    public StatusReservaMaterial getStatus() {
-        return status;
-    }
-
-    public Leitor getLeitor() {
-        return leitor;
-    }
-
-    public Material getMaterial() {
-        return material;
+    @Override
+    public String toString() {
+        return "ReservaMaterial{id=" + id + ", leitor=" + leitorId + ", material=" + materialId
+            + ", status=" + status + ", prazoRetirada=" + prazoRetirada + "}";
     }
 }

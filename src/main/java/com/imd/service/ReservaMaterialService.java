@@ -1,9 +1,9 @@
 package com.imd.service;
 
 import com.imd.exception.ReservaInvalidaException;
-import com.imd.model.ReservaMaterial;
-import com.imd.model.StatusReservaMaterial;
+import com.imd.enums.StatusReservaMaterial;
 import com.imd.repository.ReservaMaterialRepository;
+import com.imd.model.reserva.ReservaMaterial;
 
 import java.time.Clock;
 import java.time.Duration;
