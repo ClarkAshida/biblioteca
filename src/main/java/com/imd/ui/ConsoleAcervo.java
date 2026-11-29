@@ -1,6 +1,9 @@
 package com.imd.ui;
 
+import com.imd.enums.Permissao;
+import com.imd.exception.BibliotecaException;
 import com.imd.model.acervo.*;
+import com.imd.model.usuario.Usuario;
 import com.imd.service.AcervoService;
 import java.io.PrintStream;
 import java.sql.SQLException;
@@ -10,8 +13,9 @@ public final class ConsoleAcervo {
     private final Scanner entrada;
     private final PrintStream saida;
     private final AcervoService service;
-    public ConsoleAcervo(Scanner entrada, PrintStream saida, AcervoService service) {
-        this.entrada = entrada; this.saida = saida; this.service = service;
+    private final Usuario usuario;
+    public ConsoleAcervo(Scanner entrada, PrintStream saida, AcervoService service, Usuario usuario) {
+        this.entrada = entrada; this.saida = saida; this.service = service; this.usuario = usuario;
     }
     private String ler(String campo) {
         saida.print(campo + ": ");
@@ -19,22 +23,27 @@ public final class ConsoleAcervo {
         return entrada.nextLine().strip();
     }
     public void executar() {
+        boolean gerencia = usuario.temPermissao(Permissao.GERENCIAR_ACERVO);
         while (true) {
-            saida.println("""
-
-                    Acervo e disponibilidade
-                    1 - Consultar materiais e disponibilidade
-                    2 - Cadastrar livro físico
-                    3 - Cadastrar e-book
-                    4 - Editar material
-                    5 - Excluir material
-                    6 - Adicionar exemplar
-                    7 - Excluir exemplar
-                    0 - Voltar
-                    """);
+            Tela.limpar(saida);
+            saida.println("Acervo e disponibilidade");
+            saida.println("1 - Consultar materiais e disponibilidade");
+            if (gerencia) {
+                saida.println("""
+                        2 - Cadastrar livro físico
+                        3 - Cadastrar e-book
+                        4 - Editar material
+                        5 - Excluir material
+                        6 - Adicionar exemplar
+                        7 - Excluir exemplar""");
+            }
+            saida.println("0 - Voltar\n");
             try {
-                switch (ler("Opção")) {
-                    case "0" -> { return; }
+                String opcao = ler("Opção");
+                if (opcao.equals("0")) return;
+                if (opcao.matches("[2-7]")) usuario.exigirPermissao(Permissao.GERENCIAR_ACERVO);
+                saida.println();
+                switch (opcao) {
                     case "1" -> listar();
                     case "2" -> {
                         long id = service.cadastrarLivro(ler("Título"), ler("Autor"), ler("ISBN"), Arrays.asList(ler("Códigos dos exemplares separados por vírgula").split(",", -1)));
@@ -59,9 +68,11 @@ public final class ConsoleAcervo {
                 }
             } catch (NoSuchElementException e) { return;
             } catch (IllegalArgumentException e) { saida.println("Entrada inválida: " + e.getMessage());
+            } catch (BibliotecaException e) { saida.println(e.getMessage());
             } catch (SQLException e) {
                 saida.println("Operação recusada pelo banco: verifique códigos duplicados ou vínculos com empréstimos e reservas.");
             }
+            Tela.pausar(entrada, saida);
         }
     }
     private void listar() throws SQLException {
