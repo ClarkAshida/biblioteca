@@ -48,7 +48,7 @@ public final class ConsoleBiblioteca {
                         new ConsoleUsuarios(entrada, saida, autenticacao, usuarioService).executar();
                     } else opcaoInvalida();
                 }
-                case "2" -> new ConsoleAcervo(entrada, saida, acervo).executar();
+                case "2" -> new ConsoleAcervo(entrada, saida, acervo, autenticacao.getUsuarioLogado()).executar();
                 case "3" -> menuPendente("Empréstimos e multas", "Emprestar material", "Devolver livro físico",
                     "Revogar acesso de e-book", "Renovar empréstimo", "Consultar empréstimos e multas", "Quitar multa");
                 case "4" -> menuPendente("Reservas de materiais", "Solicitar reserva", "Consultar fila de espera", "Cancelar reserva");
