@@ -1,7 +1,7 @@
 package com.imd.model.usuario;
 
 import com.imd.exception.DadosInvalidosException;
-//Professor
+
 public class Professor extends Leitor {
 
     private static final int LIMITE_EMPRESTIMOS = 5;
