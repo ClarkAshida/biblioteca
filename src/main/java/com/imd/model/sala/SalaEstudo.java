@@ -25,13 +25,43 @@ public class SalaEstudo {
     }
 
     public StatusSala consultarStatus() {
-        // TODO: Consultar o estado da sala considerando reservas e utilização.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+        if (status == StatusSala.OCUPADA) return StatusSala.OCUPADA;
+        if (status == StatusSala.RESERVADA) return StatusSala.RESERVADA;
+        return StatusSala.LIVRE;
     }
 
     public List<Equipamento> listarEquipamentosDisponiveis() {
-        // TODO: Consultar os equipamentos disponíveis na sala.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+        return equipamentos.stream().filter(Equipamento::isDisponivel).toList();
+    }
+
+    public void definirStatus(StatusSala status) {
+        if (status == null) throw new IllegalArgumentException("Status da sala é obrigatório.");
+        this.status = status;
+    }
+
+    public void adicionarEquipamento(Equipamento equipamento) {
+        if (equipamento != null) equipamentos.add(equipamento);
+    }
+
+    public void limparEquipamentos() {
+        equipamentos.clear();
+    }
+
+    public void adicionarHorario(HorarioSala horario) {
+        if (horario != null) horarios.add(horario);
+    }
+
+    public void adicionarReserva(ReservaSala reserva) {
+        if (reserva != null) reservas.add(reserva);
+    }
+
+    public void atualizarDados(String identificacao, int capacidade, int tempoMaximoPermanencia) {
+        if (identificacao == null || identificacao.isBlank()) throw new IllegalArgumentException("Identificação é obrigatória.");
+        if (capacidade < 1) throw new IllegalArgumentException("Capacidade deve ser positiva.");
+        if (tempoMaximoPermanencia < 1) throw new IllegalArgumentException("Tempo máximo deve ser positivo.");
+        this.identificacao = identificacao.strip();
+        this.capacidade = capacidade;
+        this.tempoMaximoPermanencia = tempoMaximoPermanencia;
     }
 
     public Long getId() {

@@ -27,23 +27,48 @@ public class ReservaSala {
     }
 
     public void realizarCheckIn() {
-        // TODO: Validar a reserva e o horário e registrar o início da utilização.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+        if (status != StatusReservaSala.RESERVADA) throw new IllegalArgumentException("Reserva não está disponível para check-in.");
+        LocalTime agora = LocalTime.now();
+        if (LocalDate.now().isBefore(data) || LocalDate.now().isAfter(data)) throw new IllegalArgumentException("Check-in permitido somente na data da reserva.");
+        if (agora.isBefore(horario.getInicio().minusMinutes(15)) || agora.isAfter(horario.getInicio().plusMinutes(15)))
+            throw new IllegalArgumentException("Fora da janela de check-in.");
+        horaCheckIn = agora;
+        status = StatusReservaSala.EM_USO;
+        sala.definirStatus(com.imd.enums.StatusSala.OCUPADA);
     }
 
     public void realizarCheckOut() {
-        // TODO: Registrar a saída e finalizar a utilização da sala.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+        if (status != StatusReservaSala.EM_USO || horaCheckIn == null)
+            throw new IllegalArgumentException("É necessário realizar check-in antes do check-out.");
+        horaCheckOut = LocalTime.now();
+        if (horaCheckOut.isBefore(horaCheckIn)) throw new IllegalArgumentException("Horário de saída inválido.");
+        status = StatusReservaSala.FINALIZADA;
+        sala.definirStatus(com.imd.enums.StatusSala.LIVRE);
     }
 
     public void cancelar() {
-        // TODO: Cancelar apenas reservas que ainda não estão em uso.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+        if (status != StatusReservaSala.RESERVADA)
+            throw new IllegalArgumentException("Somente reservas ainda não iniciadas podem ser canceladas.");
+        status = StatusReservaSala.CANCELADA;
+        if (sala.consultarStatus() == com.imd.enums.StatusSala.RESERVADA)
+            sala.definirStatus(com.imd.enums.StatusSala.LIVRE);
     }
 
     public void expirar() {
-        // TODO: Expirar reservas não utilizadas após o horário permitido.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+        if (status != StatusReservaSala.RESERVADA)
+            throw new IllegalArgumentException("Somente reservas não utilizadas podem expirar.");
+        status = StatusReservaSala.EXPIRADA;
+        sala.definirStatus(com.imd.enums.StatusSala.LIVRE);
+    }
+
+    public void definirStatus(StatusReservaSala status) {
+        if (status == null) throw new IllegalArgumentException("Status da reserva é obrigatório.");
+        this.status = status;
+    }
+
+    public void definirHorarios(LocalTime horaCheckIn, LocalTime horaCheckOut) {
+        this.horaCheckIn = horaCheckIn;
+        this.horaCheckOut = horaCheckOut;
     }
 
     public Long getId() {

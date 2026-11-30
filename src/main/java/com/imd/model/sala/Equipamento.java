@@ -21,4 +21,13 @@ public class Equipamento {
     public boolean isDisponivel() {
         return disponivel;
     }
+
+    public void definirDisponibilidade(boolean disponivel) {
+        this.disponivel = disponivel;
+    }
+
+    public void definirNome(String nome) {
+        if (nome == null || nome.isBlank()) throw new IllegalArgumentException("Nome do equipamento é obrigatório.");
+        this.nome = nome.strip();
+    }
 }

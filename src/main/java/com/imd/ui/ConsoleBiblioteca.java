@@ -17,6 +17,9 @@ public final class ConsoleBiblioteca {
         com.imd.infraestrutura.banco.FabricaConexoes.padrao());
     private final AutenticacaoService autenticacao = new AutenticacaoService(usuarios);
     private final UsuarioService usuarioService = new UsuarioService(usuarios);
+    private final com.imd.repository.SalaRepository salasRepository = new com.imd.repository.SalaRepository(
+        com.imd.infraestrutura.banco.FabricaConexoes.padrao());
+    private final com.imd.service.SalaService salaService = new com.imd.service.SalaService(salasRepository);
 
     public ConsoleBiblioteca(Scanner entrada, PrintStream saida) {
         this(entrada, saida, new com.imd.service.AcervoService(new com.imd.repository.AcervoRepository(
@@ -52,8 +55,7 @@ public final class ConsoleBiblioteca {
                 case "3" -> menuPendente("Empréstimos e multas", "Emprestar material", "Devolver livro físico",
                     "Revogar acesso de e-book", "Renovar empréstimo", "Consultar empréstimos e multas", "Quitar multa");
                 case "4" -> menuPendente("Reservas de materiais", "Solicitar reserva", "Consultar fila de espera", "Cancelar reserva");
-                case "5" -> menuPendente("Salas de estudo", "Gestão de salas e equipamentos (CRUD)", "Consultar status e equipamentos",
-                    "Reservar sala", "Realizar check-in", "Realizar check-out", "Cancelar reserva");
+                case "5" -> new ConsoleSalas(entrada, saida, salaService, autenticacao.getUsuarioLogado()).executar();
                 case "6" -> {
                     if (permitido(Permissao.GERAR_RELATORIOS)) {
                         menuPendente("Relatórios", "Atrasos e multas", "Ocupação das salas", "Utilização dos e-books");
