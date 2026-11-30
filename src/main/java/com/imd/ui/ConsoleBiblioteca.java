@@ -1,12 +1,14 @@
 package com.imd.ui;
 
 import com.imd.enums.Permissao;
+import com.imd.model.usuario.Usuario;
 import com.imd.repository.UsuarioRepository;
 import com.imd.service.AutenticacaoService;
 import com.imd.service.UsuarioService;
 
 import java.io.PrintStream;
 import java.sql.SQLException;
+import java.util.List;
 import java.util.Scanner;
 
 public final class ConsoleBiblioteca {
@@ -18,6 +20,16 @@ public final class ConsoleBiblioteca {
     private final UsuarioService usuarioService;
     private final com.imd.service.SalaService salaService;
     private final com.imd.service.EmprestimoMultaService emprestimos;
+
+    /**
+     * Opção do menu principal. Permissão nula significa que todo usuário logado vê a opção.
+     * O número exibido NÃO fica na opção: ele é a posição na lista já filtrada.
+     */
+    private record Opcao(String titulo, Permissao permissao, Runnable acao) {
+        boolean visivelPara(Usuario usuario) {
+            return permissao == null || usuario.temPermissao(permissao);
+        }
+    }
 
     public ConsoleBiblioteca(Scanner entrada, PrintStream saida) {
         this(entrada, saida, new com.imd.service.AcervoService(new com.imd.repository.AcervoRepository(
@@ -51,28 +63,47 @@ public final class ConsoleBiblioteca {
                 saida.println("Até logo!");
                 return;
             }
+            var opcoes = opcoesDoUsuario();
             Tela.limpar(saida);
-            mostrarMenu();
-            switch (lerOpcao()) {
+            mostrarMenu(opcoes);
+            String escolha = lerOpcao();
+            switch (escolha) {
                 case "0" -> { saida.println("Até logo!"); return; }
                 case "9" -> autenticacao.logout();
-                case "1" -> {
-                    if (permitido(Permissao.GERENCIAR_USUARIOS)) {
-                        new ConsoleUsuarios(entrada, saida, autenticacao, usuarioService).executar();
-                    } else opcaoInvalida();
-                }
-                case "2" -> new ConsoleAcervo(entrada, saida, acervo, autenticacao.getUsuarioLogado()).executar();
-                case "3" -> new ConsoleCirculacao(entrada,saida,emprestimos,acervo,autenticacao.getUsuarioLogado()).executar(false);
-                case "4" -> new ConsoleCirculacao(entrada,saida,emprestimos,acervo,autenticacao.getUsuarioLogado()).executar(true);
-                case "5" -> new ConsoleSalas(entrada, saida, salaService, autenticacao.getUsuarioLogado()).executar();
-                case "6" -> {
-                    if (permitido(Permissao.GERAR_RELATORIOS)) {
-                        new ConsoleRelatorios(entrada,saida,acervo.getBanco()).executar(autenticacao.getUsuarioLogado());
-                    } else opcaoInvalida();
-                }
-                default -> opcaoInvalida();
+                default -> executarOpcao(opcoes, escolha);
             }
         }
+    }
+
+    /** Monta o menu só com o que o usuário logado pode usar, na ordem de exibição. */
+    private List<Opcao> opcoesDoUsuario() {
+        Usuario u = autenticacao.getUsuarioLogado();
+        return List.of(
+            new Opcao("Usuários", Permissao.GERENCIAR_USUARIOS,
+                () -> new ConsoleUsuarios(entrada, saida, autenticacao, usuarioService).executar()),
+            new Opcao("Acervo e disponibilidade", null,
+                () -> new ConsoleAcervo(entrada, saida, acervo, u).executar()),
+            new Opcao("Empréstimos e multas", null,
+                () -> new ConsoleCirculacao(entrada, saida, emprestimos, acervo, u).executar(false)),
+            new Opcao("Reservas de materiais", null,
+                () -> new ConsoleCirculacao(entrada, saida, emprestimos, acervo, u).executar(true)),
+            new Opcao("Salas de estudo", null,
+                () -> new ConsoleSalas(entrada, saida, salaService, u).executar()),
+            new Opcao("Relatórios", Permissao.GERAR_RELATORIOS,
+                () -> new ConsoleRelatorios(entrada, saida, acervo.getBanco()).executar(u))
+        ).stream().filter(o -> o.visivelPara(u)).toList();
+    }
+
+    /** Traduz o número digitado pela posição na lista exibida, nunca por número fixo. */
+    private void executarOpcao(List<Opcao> opcoes, String escolha) {
+        if (escolha.matches("\\d{1,3}")) {
+            int posicao = Integer.parseInt(escolha);
+            if (posicao >= 1 && posicao <= opcoes.size()) {
+                opcoes.get(posicao - 1).acao().run();
+                return;
+            }
+        }
+        opcaoInvalida();
     }
 
     private void prepararUsuarioInicial() {
@@ -83,19 +114,11 @@ public final class ConsoleBiblioteca {
         }
     }
 
-    private boolean permitido(Permissao permissao) {
-        return autenticacao.getUsuarioLogado().temPermissao(permissao);
-    }
-
-    private void mostrarMenu() {
+    private void mostrarMenu(List<Opcao> opcoes) {
         saida.println("Sistema de Biblioteca — logado como " + autenticacao.getUsuarioLogado().getNome() + "\n");
-        if (permitido(Permissao.GERENCIAR_USUARIOS)) saida.println("1 - Usuários");
-        saida.println("""
-                2 - Acervo e disponibilidade
-                3 - Empréstimos e multas
-                4 - Reservas de materiais
-                5 - Salas de estudo""");
-        if (permitido(Permissao.GERAR_RELATORIOS)) saida.println("6 - Relatórios");
+        for (int i = 0; i < opcoes.size(); i++) {
+            saida.println((i + 1) + " - " + opcoes.get(i).titulo());
+        }
         saida.println("""
                 9 - Sair da conta (logout)
                 0 - Encerrar o sistema
