@@ -38,14 +38,17 @@ public final class ConsoleSalas {
     public void executar() {
         while (true) {
             Tela.limpar(saida);
-            saida.println("GERENCIAMENTO DE SALAS");
-            saida.println("1 - Cadastrar sala");
+            boolean gerencia = usuario.temPermissao(Permissao.GERENCIAR_SALAS);
+            saida.println("Salas de estudo");
+            if (gerencia) saida.println("1 - Cadastrar sala");
             saida.println("2 - Listar salas");
             saida.println("3 - Consultar sala por ID");
-            saida.println("4 - Atualizar sala");
-            saida.println("5 - Excluir sala");
-            saida.println("6 - Gerenciar equipamentos");
-            saida.println("7 - Gerenciar horários");
+            if (gerencia) {
+                saida.println("4 - Atualizar sala");
+                saida.println("5 - Excluir sala");
+                saida.println("6 - Gerenciar equipamentos");
+                saida.println("7 - Gerenciar horários");
+            }
             saida.println("8 - Criar reserva");
             saida.println("9 - Consultar reservas");
             saida.println("10 - Realizar check-in");
@@ -111,10 +114,18 @@ public final class ConsoleSalas {
     private void atualizar() throws SQLException {
         long id = Long.parseLong(ler("ID da sala"));
         var sala = service.consultar(id);
+        saida.println("Pressione Enter para manter os valores entre colchetes.");
         String identificacao = ler("Nova identificação [" + sala.getIdentificacao() + "]");
         if (identificacao.isEmpty()) identificacao = sala.getIdentificacao();
-        service.atualizar(id, identificacao, Integer.parseInt(ler("Nova capacidade [" + sala.getCapacidade() + "]")), Integer.parseInt(ler("Novo tempo máximo [" + sala.getTempoMaximoPermanencia() + "]")), sala.getStatus());
+        int capacidade = lerInteiroOuAtual("Nova capacidade", sala.getCapacidade());
+        int tempoMaximo = lerInteiroOuAtual("Novo tempo máximo em minutos", sala.getTempoMaximoPermanencia());
+        service.atualizar(id, identificacao, capacidade, tempoMaximo, sala.getStatus());
         saida.println("Sala atualizada.");
+    }
+
+    private int lerInteiroOuAtual(String campo, int atual) {
+        String valor = ler(campo + " [" + atual + "]");
+        return valor.isEmpty() ? atual : Integer.parseInt(valor);
     }
 
     private void equipamentos() throws SQLException {
@@ -134,17 +145,34 @@ public final class ConsoleSalas {
     private void horarios() throws SQLException {
         saida.println("1 - Cadastrar; 2 - Atualizar; 3 - Remover; 4 - Consultar");
         String opcao = ler("Opção");
+        if (!Arrays.asList("1", "2", "3", "4").contains(opcao)) {
+            saida.println("Opção inválida.");
+            return;
+        }
         long salaId = Long.parseLong(ler("ID da sala"));
-        if (opcao.equals("4")) { imprimirSala(service.consultar(salaId)); return; }
-        LocalTime inicio = LocalTime.parse(ler("Horário inicial (HH:mm)"));
-        LocalTime fim = LocalTime.parse(ler("Horário final (HH:mm)"));
-        if (opcao.equals("1")) { service.cadastrarHorario(salaId, inicio, fim); saida.println("Horário cadastrado."); }
-        else if (opcao.equals("2") || opcao.equals("3")) {
-            LocalTime inicioAntigo = LocalTime.parse(ler("Horário inicial antigo (HH:mm)"));
-            LocalTime fimAntigo = LocalTime.parse(ler("Horário final antigo (HH:mm)"));
-            if (opcao.equals("2")) { service.atualizarHorario(salaId, inicioAntigo, fimAntigo, inicio, fim); saida.println("Horário atualizado."); }
-            else { service.removerHorario(salaId, inicioAntigo, fimAntigo); saida.println("Horário removido."); }
-        } else saida.println("Opção inválida.");
+        switch (opcao) {
+            case "1" -> {
+                LocalTime inicio = LocalTime.parse(ler("Horário inicial (HH:mm)"));
+                LocalTime fim = LocalTime.parse(ler("Horário final (HH:mm)"));
+                service.cadastrarHorario(salaId, inicio, fim);
+                saida.println("Horário cadastrado.");
+            }
+            case "2" -> {
+                LocalTime inicioAntigo = LocalTime.parse(ler("Horário inicial antigo (HH:mm)"));
+                LocalTime fimAntigo = LocalTime.parse(ler("Horário final antigo (HH:mm)"));
+                LocalTime inicioNovo = LocalTime.parse(ler("Novo horário inicial (HH:mm)"));
+                LocalTime fimNovo = LocalTime.parse(ler("Novo horário final (HH:mm)"));
+                service.atualizarHorario(salaId, inicioAntigo, fimAntigo, inicioNovo, fimNovo);
+                saida.println("Horário atualizado.");
+            }
+            case "3" -> {
+                LocalTime inicio = LocalTime.parse(ler("Horário inicial (HH:mm)"));
+                LocalTime fim = LocalTime.parse(ler("Horário final (HH:mm)"));
+                service.removerHorario(salaId, inicio, fim);
+                saida.println("Horário removido.");
+            }
+            case "4" -> imprimirSala(service.consultar(salaId));
+        }
     }
 
     private void criarReserva() throws SQLException {
