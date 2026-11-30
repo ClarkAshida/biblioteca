@@ -21,8 +21,13 @@ public class LivroFisico extends Material {
 
     @Override
     public EmprestimoFisico criarEmprestimo(Leitor leitor) {
-        // TODO: Validar o leitor e criar um empréstimo físico.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+        leitor.validarNovoEmprestimo();
+        Exemplar exemplar = exemplares.stream().filter(e -> !e.isEmprestado()).findFirst()
+                .orElseThrow(() -> new com.imd.exception.OperacaoInvalidaException("Não há exemplar disponível."));
+        exemplar.emprestar();
+        var emprestimo = new EmprestimoFisico(null, leitor, exemplar, java.time.LocalDate.now());
+        leitor.adicionarEmprestimo(emprestimo);
+        return emprestimo;
     }
 
     public List<Exemplar> getExemplares() {

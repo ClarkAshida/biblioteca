@@ -13,13 +13,11 @@ public final class ConsoleBiblioteca {
     private final Scanner entrada;
     private final PrintStream saida;
     private final com.imd.service.AcervoService acervo;
-    private final UsuarioRepository usuarios = new UsuarioRepository(
-        com.imd.infraestrutura.banco.FabricaConexoes.padrao());
-    private final AutenticacaoService autenticacao = new AutenticacaoService(usuarios);
-    private final UsuarioService usuarioService = new UsuarioService(usuarios);
-    private final com.imd.repository.SalaRepository salasRepository = new com.imd.repository.SalaRepository(
-        com.imd.infraestrutura.banco.FabricaConexoes.padrao());
-    private final com.imd.service.SalaService salaService = new com.imd.service.SalaService(salasRepository);
+    private final UsuarioRepository usuarios;
+    private final AutenticacaoService autenticacao;
+    private final UsuarioService usuarioService;
+    private final com.imd.service.SalaService salaService;
+    private final com.imd.service.EmprestimoMultaService emprestimos;
 
     public ConsoleBiblioteca(Scanner entrada, PrintStream saida) {
         this(entrada, saida, new com.imd.service.AcervoService(new com.imd.repository.AcervoRepository(
@@ -30,9 +28,21 @@ public final class ConsoleBiblioteca {
         this.entrada = entrada;
         this.saida = saida;
         this.acervo = acervo;
+        var fabrica=acervo.getBanco().getFabrica();
+        usuarios=new UsuarioRepository(fabrica);
+        autenticacao=new AutenticacaoService(usuarios);
+        usuarioService=new UsuarioService(usuarios);
+        salaService=new com.imd.service.SalaService(new com.imd.repository.SalaRepository(fabrica));
+        emprestimos=new com.imd.service.EmprestimoMultaService(acervo);
     }
 
     public void executar() {
+        try(var rotinas=new com.imd.service.RotinasBiblioteca(emprestimos,salaService,saida)) {
+            rotinas.iniciar(); executarSessao();
+        }
+    }
+
+    private void executarSessao() {
         prepararUsuarioInicial();
         var login = new ConsoleLogin(entrada, saida, autenticacao);
         while (true) {
@@ -52,13 +62,12 @@ public final class ConsoleBiblioteca {
                     } else opcaoInvalida();
                 }
                 case "2" -> new ConsoleAcervo(entrada, saida, acervo, autenticacao.getUsuarioLogado()).executar();
-                case "3" -> menuPendente("Empréstimos e multas", "Emprestar material", "Devolver livro físico",
-                    "Revogar acesso de e-book", "Renovar empréstimo", "Consultar empréstimos e multas", "Quitar multa");
-                case "4" -> menuPendente("Reservas de materiais", "Solicitar reserva", "Consultar fila de espera", "Cancelar reserva");
+                case "3" -> new ConsoleCirculacao(entrada,saida,emprestimos,acervo,autenticacao.getUsuarioLogado()).executar(false);
+                case "4" -> new ConsoleCirculacao(entrada,saida,emprestimos,acervo,autenticacao.getUsuarioLogado()).executar(true);
                 case "5" -> new ConsoleSalas(entrada, saida, salaService, autenticacao.getUsuarioLogado()).executar();
                 case "6" -> {
                     if (permitido(Permissao.GERAR_RELATORIOS)) {
-                        menuPendente("Relatórios", "Atrasos e multas", "Ocupação das salas", "Utilização dos e-books");
+                        new ConsoleRelatorios(entrada,saida,acervo.getBanco()).executar(autenticacao.getUsuarioLogado());
                     } else opcaoInvalida();
                 }
                 default -> opcaoInvalida();
@@ -96,27 +105,6 @@ public final class ConsoleBiblioteca {
     private void opcaoInvalida() {
         saida.println("Opção inválida. Escolha uma das opções exibidas.");
         Tela.pausar(entrada, saida);
-    }
-
-    private void menuPendente(String titulo, String... operacoes) {
-        while (true) {
-            Tela.limpar(saida);
-            saida.println(titulo);
-            for (int i = 0; i < operacoes.length; i++) {
-                saida.printf("%d - %s (em desenvolvimento)%n", i + 1, operacoes[i]);
-            }
-            saida.println("0 - Voltar");
-            String opcao = lerOpcao();
-            if (opcao.equals("0")) return;
-            try {
-                int indice = Integer.parseInt(opcao) - 1;
-                if (indice < 0 || indice >= operacoes.length) saida.println("Opção inválida.");
-                else saida.println("Esta funcionalidade será conectada pelo responsável pelo módulo.");
-            } catch (NumberFormatException e) {
-                saida.println("Opção inválida.");
-            }
-            Tela.pausar(entrada, saida);
-        }
     }
 
     private String lerOpcao() {

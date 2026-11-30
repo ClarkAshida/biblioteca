@@ -17,9 +17,11 @@ public class Multa {
     }
 
     public void quitar() {
-        // TODO: Validar e registrar a quitação da multa.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+        if (status == StatusMulta.PAGA) throw new com.imd.exception.OperacaoInvalidaException("Multa já paga.");
+        status = StatusMulta.PAGA;
     }
+
+    public void restaurarStatus(StatusMulta status) { this.status = java.util.Objects.requireNonNull(status); }
 
     public Long getId() {
         return id;

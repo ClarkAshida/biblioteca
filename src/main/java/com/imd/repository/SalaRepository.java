@@ -66,7 +66,7 @@ public final class SalaRepository {
 
     public void excluir(long id) throws SQLException {
         try (var c = fabrica.abrirConexao()) {
-            c.setAutoCommit(false);
+            c.setAutoCommit(false); bloquearOperacoes(c);
             try {
                 try (var s = c.prepareStatement("SELECT 1 FROM salas_estudo WHERE id=? FOR UPDATE")) {
                     s.setLong(1, id);
@@ -114,7 +114,7 @@ public final class SalaRepository {
 
     public void atualizarHorario(long salaId, LocalTime inicioAntigo, LocalTime fimAntigo, LocalTime inicioNovo, LocalTime fimNovo) throws SQLException {
         try (var c = fabrica.abrirConexao()) {
-            c.setAutoCommit(false);
+            c.setAutoCommit(false); bloquearOperacoes(c);
             try {
                 try (var s = c.prepareStatement("UPDATE reservas_sala SET horario_inicio=?,horario_fim=? WHERE sala_id=? AND horario_inicio=? AND horario_fim=? AND status IN ('RESERVADA','EM_USO')")) {
                     s.setTime(1, Time.valueOf(inicioNovo)); s.setTime(2, Time.valueOf(fimNovo)); s.setLong(3, salaId);
@@ -140,13 +140,12 @@ public final class SalaRepository {
 
     public long criarReserva(long leitorId, long salaId, LocalDate data, LocalTime inicio, LocalTime fim) throws SQLException {
         try (var c = fabrica.abrirConexao()) {
-            c.setAutoCommit(false);
+            c.setAutoCommit(false); bloquearOperacoes(c);
             try {
                 try (var s = c.prepareStatement("SELECT status FROM salas_estudo WHERE id=? FOR UPDATE")) {
                     s.setLong(1, salaId);
                     try (var r = s.executeQuery()) {
                         if (!r.next()) throw new IllegalArgumentException("Sala não encontrada.");
-                        if ("OCUPADA".equals(r.getString(1))) throw new IllegalArgumentException("Sala está ocupada.");
                     }
                 }
                 try (var s = c.prepareStatement("SELECT 1 FROM horarios_sala WHERE sala_id=? AND inicio<=? AND fim>=? FOR UPDATE")) {
@@ -167,9 +166,7 @@ public final class SalaRepository {
                     s.setTime(4, Time.valueOf(inicio)); s.setTime(5, Time.valueOf(fim)); s.setString(6, StatusReservaSala.RESERVADA.name()); s.executeUpdate();
                     try (var k = s.getGeneratedKeys()) { k.next(); id = k.getLong(1); }
                 }
-                try (var s = c.prepareStatement("UPDATE salas_estudo SET status='RESERVADA' WHERE id=?")) {
-                    s.setLong(1, salaId); s.executeUpdate();
-                }
+                sincronizarStatus(c);
                 c.commit();
                 return id;
             } catch (SQLException | RuntimeException e) { c.rollback(); throw e; }
@@ -208,13 +205,22 @@ public final class SalaRepository {
     }
 
     public void realizarCheckIn(long reservaId, long leitorId, LocalTime hora) throws SQLException {
-        try (var c = fabrica.abrirConexao()) { c.setAutoCommit(false); try {
+        try (var c = fabrica.abrirConexao()) { c.setAutoCommit(false); bloquearOperacoes(c); try {
             ReservaSala reserva;
             try (var s = c.prepareStatement("SELECT * FROM reservas_sala WHERE id=? FOR UPDATE")) { s.setLong(1, reservaId); try (var r=s.executeQuery()) { if (!r.next()) throw new IllegalArgumentException("Reserva não encontrada."); reserva=mapearReserva(c,r); } }
             if (reserva.getLeitor().getId() != leitorId) throw new IllegalArgumentException("Reserva pertence a outro usuário.");
             if (reserva.getStatus()!=StatusReservaSala.RESERVADA) throw new IllegalArgumentException("Reserva não está confirmada.");
+            try(var s=c.prepareStatement("SELECT id FROM salas_estudo WHERE id=? FOR UPDATE")) {
+                s.setLong(1,reserva.getSala().getId());try(var r=s.executeQuery()){r.next();}
+            }
+            try(var s=c.prepareStatement("SELECT 1 FROM reservas_sala WHERE sala_id=? AND status='EM_USO' AND id<>?")) {
+                s.setLong(1,reserva.getSala().getId());s.setLong(2,reservaId);
+                try(var r=s.executeQuery()){if(r.next())throw new IllegalArgumentException("Sala ainda está em uso.");}
+            }
             if (LocalDate.now().isAfter(reserva.getData()) || LocalDate.now().isBefore(reserva.getData())) throw new IllegalArgumentException("Check-in permitido somente na data da reserva.");
-            if (hora.isBefore(reserva.getHorario().getInicio().minusMinutes(15)) || hora.isAfter(reserva.getHorario().getInicio().plusMinutes(15))) throw new IllegalArgumentException("Fora da janela de check-in.");
+            var instante=reserva.getData().atTime(hora);
+            var inicio=reserva.getData().atTime(reserva.getHorario().getInicio());
+            if (instante.isBefore(inicio.minusMinutes(15)) || instante.isAfter(inicio.plusMinutes(15)) || !hora.isBefore(reserva.getHorario().getFim())) throw new IllegalArgumentException("Fora da janela de check-in.");
             try (var s=c.prepareStatement("UPDATE reservas_sala SET hora_check_in=?,status='EM_USO' WHERE id=?")) { s.setTime(1,Time.valueOf(hora)); s.setLong(2,reservaId); s.executeUpdate(); }
             try (var s=c.prepareStatement("UPDATE salas_estudo SET status='OCUPADA' WHERE id=?")) { s.setLong(1,reserva.getSala().getId()); s.executeUpdate(); }
             c.commit();
@@ -222,33 +228,60 @@ public final class SalaRepository {
     }
 
     public void realizarCheckOut(long reservaId, long leitorId, LocalTime hora) throws SQLException {
-        try (var c=fabrica.abrirConexao()) { c.setAutoCommit(false); try {
+        try (var c=fabrica.abrirConexao()) { c.setAutoCommit(false); bloquearOperacoes(c); try {
             ReservaSala reserva;
             try (var s=c.prepareStatement("SELECT * FROM reservas_sala WHERE id=? FOR UPDATE")) { s.setLong(1,reservaId); try(var r=s.executeQuery()){if(!r.next())throw new IllegalArgumentException("Reserva não encontrada."); reserva=mapearReserva(c,r);} }
             if(reserva.getLeitor().getId()!=leitorId) throw new IllegalArgumentException("Reserva pertence a outro usuário.");
             if(reserva.getStatus()!=StatusReservaSala.EM_USO || reserva.getHoraCheckIn()==null) throw new IllegalArgumentException("É necessário realizar check-in antes do check-out.");
             if(hora.isBefore(reserva.getHoraCheckIn())) throw new IllegalArgumentException("Horário de saída inválido.");
             try(var s=c.prepareStatement("UPDATE reservas_sala SET hora_check_out=?,status='FINALIZADA' WHERE id=?")){s.setTime(1,Time.valueOf(hora));s.setLong(2,reservaId);s.executeUpdate();}
-            try(var s=c.prepareStatement("UPDATE salas_estudo SET status='LIVRE' WHERE id=? AND NOT EXISTS (SELECT 1 FROM reservas_sala WHERE sala_id=? AND status IN ('RESERVADA','EM_USO') AND id<>?)")){s.setLong(1,reserva.getSala().getId());s.setLong(2,reserva.getSala().getId());s.setLong(3,reservaId);s.executeUpdate();}
+            sincronizarStatus(c);
             c.commit();
         }catch(SQLException|RuntimeException e){c.rollback();throw e;} }
     }
 
     public void cancelarReserva(long reservaId, long leitorId) throws SQLException {
-        try(var c=fabrica.abrirConexao()){c.setAutoCommit(false);try{
+        try(var c=fabrica.abrirConexao()){c.setAutoCommit(false); bloquearOperacoes(c);try{
             ReservaSala reserva;
             try(var s=c.prepareStatement("SELECT * FROM reservas_sala WHERE id=? FOR UPDATE")){s.setLong(1,reservaId);try(var r=s.executeQuery()){if(!r.next())throw new IllegalArgumentException("Reserva não encontrada.");reserva=mapearReserva(c,r);}}
             if(reserva.getLeitor().getId()!=leitorId)throw new IllegalArgumentException("Reserva pertence a outro usuário.");
             if(reserva.getStatus()!=StatusReservaSala.RESERVADA)throw new IllegalArgumentException("Somente reservas pendentes podem ser canceladas.");
             try(var s=c.prepareStatement("UPDATE reservas_sala SET status='CANCELADA' WHERE id=?")){s.setLong(1,reservaId);s.executeUpdate();}
-            try(var s=c.prepareStatement("UPDATE salas_estudo SET status='LIVRE' WHERE id=? AND status='RESERVADA'")){s.setLong(1,reserva.getSala().getId());s.executeUpdate();}
+            sincronizarStatus(c);
             c.commit();
         }catch(SQLException|RuntimeException e){c.rollback();throw e;} }
     }
 
     public void expirarReservasNaoUtilizadas(LocalDate data, LocalTime hora) throws SQLException {
-        try(var c=fabrica.abrirConexao();var s=c.prepareStatement("UPDATE reservas_sala SET status='EXPIRADA' WHERE status='RESERVADA' AND (data<? OR (data=? AND horario_fim<=?))")){
-            s.setDate(1,Date.valueOf(data));s.setDate(2,Date.valueOf(data));s.setTime(3,Time.valueOf(hora));s.executeUpdate();
+        try(var c=fabrica.abrirConexao()) {
+            c.setAutoCommit(false); bloquearOperacoes(c);
+            try {
+                try(var s=c.prepareStatement("UPDATE reservas_sala SET status='EXPIRADA' WHERE status='RESERVADA' AND (data<? OR (data=? AND horario_fim<=?))")){
+                    s.setDate(1,Date.valueOf(data));s.setDate(2,Date.valueOf(data));s.setTime(3,Time.valueOf(hora));s.executeUpdate();
+                }
+                try(var s=c.prepareStatement("SELECT r.id,r.data,r.horario_fim,r.hora_check_in,s.tempo_maximo_permanencia FROM reservas_sala r JOIN salas_estudo s ON s.id=r.sala_id WHERE r.status='EM_USO' FOR UPDATE");var r=s.executeQuery()) {
+                    while(r.next()) {
+                        var dia=r.getDate("data").toLocalDate();
+                        var fim=dia.atTime(r.getTime("horario_fim").toLocalTime());
+                        var limite=dia.atTime(r.getTime("hora_check_in").toLocalTime()).plusMinutes(r.getInt("tempo_maximo_permanencia"));
+                        if(limite.isBefore(fim))fim=limite;
+                        if(!data.atTime(hora).isBefore(fim)) {
+                            try(var u=c.prepareStatement("UPDATE reservas_sala SET status='FINALIZADA',hora_check_out=? WHERE id=?")) {u.setTime(1,Time.valueOf(fim.toLocalTime()));u.setLong(2,r.getLong("id"));u.executeUpdate();}
+                        }
+                    }
+                }
+                sincronizarStatus(c);c.commit();
+            } catch(SQLException|RuntimeException e) {c.rollback();throw e;}
+        }
+    }
+
+    private void sincronizarStatus(Connection c) throws SQLException {
+        try(var s=c.prepareStatement("UPDATE salas_estudo s SET status=CASE WHEN EXISTS (SELECT 1 FROM reservas_sala r WHERE r.sala_id=s.id AND r.status='EM_USO') THEN 'OCUPADA' WHEN EXISTS (SELECT 1 FROM reservas_sala r WHERE r.sala_id=s.id AND r.status='RESERVADA') THEN 'RESERVADA' ELSE 'LIVRE' END")) {s.executeUpdate();}
+    }
+
+    private void bloquearOperacoes(Connection c) throws SQLException {
+        try(var s=c.prepareStatement("SELECT id FROM controle_operacoes WHERE id=1 FOR UPDATE");var r=s.executeQuery()) {
+            if(!r.next())throw new SQLException("Controle de operações não inicializado.");
         }
     }
 

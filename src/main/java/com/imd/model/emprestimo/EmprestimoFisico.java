@@ -17,20 +17,23 @@ public class EmprestimoFisico extends Emprestimo {
 
     @Override
     public void devolver() {
-        // TODO: Registrar a devolução, liberar o exemplar e apurar eventual multa.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+        exigirAtivo();
+        double valor = calcularMulta();
+        exemplar.devolver();
+        encerrar(com.imd.enums.StatusEmprestimo.DEVOLVIDO);
+        if (valor > 0) adicionarMulta(new Multa(null, valor,
+                (int) java.time.temporal.ChronoUnit.DAYS.between(getDataPrevista(), getDataEncerramento())));
     }
 
     @Override
     public void expirar() {
-        // TODO: Definir o tratamento de empréstimos físicos vencidos.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+        exigirAtivo(); // Atraso físico mantém a posse do exemplar até a devolução.
     }
 
     @Override
     public double calcularMulta() {
-        // TODO: Calcular a multa progressiva por atraso.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+        return multaProgressiva(java.time.temporal.ChronoUnit.DAYS.between(getDataPrevista(),
+                getDataEncerramento() == null ? LocalDate.now() : getDataEncerramento()));
     }
 
     public Exemplar getExemplar() {

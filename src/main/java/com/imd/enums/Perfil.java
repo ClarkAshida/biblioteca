@@ -5,7 +5,7 @@ import java.util.Set;
 
 public enum Perfil {
     LEITOR(EnumSet.of(
-        Permissao.CONSULTAR_ACERVO, Permissao.CONSULTAR_PROPRIOS_EMPRESTIMOS,
+        Permissao.CONSULTAR_ACERVO, Permissao.CONSULTAR_PROPRIOS_EMPRESTIMOS, Permissao.REALIZAR_EMPRESTIMO,
         Permissao.RENOVAR_EMPRESTIMO, Permissao.RESERVAR_MATERIAL,
         Permissao.CANCELAR_RESERVA_MATERIAL, Permissao.CONSULTAR_SALAS,
         Permissao.RESERVAR_SALA, Permissao.CANCELAR_RESERVA_SALA,

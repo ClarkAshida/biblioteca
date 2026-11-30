@@ -56,8 +56,17 @@ class AcervoTest {
     }
     @Test void consoleCadastraEConsulta() {
         var buffer = new ByteArrayOutputStream();
-        new ConsoleBiblioteca(new Scanner("2\n2\nLivro\nAutor\n123\nA\n1\n0\n0\n"), new PrintStream(buffer), service).executar();
+        new ConsoleBiblioteca(new Scanner("admin@biblioteca.com\nadmin123\n\n2\n2\nLivro\nAutor\n123\nA\n\n1\n\n0\n0\n"), new PrintStream(buffer), service).executar();
         assertTrue(buffer.toString().contains("Livro cadastrado"));
         assertTrue(buffer.toString().contains("Exemplar A"));
+    }
+
+    @Test void leitorNaoPodeExecutarCadastroMesmoDigitandoOpcaoOculta() throws Exception {
+        var leitor=new com.imd.model.usuario.Aluno(1L,"Leitor","leitor@teste.com","hash","1","TI");
+        var buffer=new ByteArrayOutputStream();
+        new com.imd.ui.ConsoleAcervo(new Scanner("2\n\n0\n"),new PrintStream(buffer),service,leitor).executar();
+        assertTrue(buffer.toString().contains("Você não tem permissão"));
+        assertFalse(buffer.toString().contains("Cadastrar livro físico"));
+        assertTrue(service.listar().isEmpty());
     }
 }

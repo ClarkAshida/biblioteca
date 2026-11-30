@@ -23,11 +23,38 @@ public abstract class Emprestimo {
         this.leitor = leitor;
         this.dataInicio = dataInicio;
         this.status = StatusEmprestimo.ATIVO;
+        this.dataPrevista = dataInicio.plusDays(leitor.prazoEmprestimo());
     }
 
     public boolean renovar() {
-        // TODO: Validar e renovar o empréstimo conforme o perfil e a fila de espera.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+        exigirAtivo();
+        if(getMaterial().getReservas().stream().anyMatch(r->r.getStatus().estaAtiva() && r.getLeitorId()!=leitor.getId()))
+            throw new com.imd.exception.OperacaoInvalidaException("Há outro leitor na fila de espera.");
+        if (leitor.possuiMultasPendentes()) throw new com.imd.exception.OperacaoInvalidaException("Leitor possui multa pendente.");
+        dataPrevista = dataPrevista.plusDays(leitor.prazoEmprestimo());
+        return true;
+    }
+
+    protected void exigirAtivo() {
+        if (status != StatusEmprestimo.ATIVO) throw new com.imd.exception.OperacaoInvalidaException("Empréstimo já encerrado.");
+    }
+
+    protected void encerrar(StatusEmprestimo destino) {
+        exigirAtivo();
+        status = destino;
+        dataEncerramento = LocalDate.now();
+    }
+
+    public void restaurar(LocalDate prevista, LocalDate encerramento, StatusEmprestimo status) {
+        this.dataPrevista = prevista; this.dataEncerramento = encerramento; this.status = status;
+    }
+
+    public void adicionarMulta(Multa multa) { multas.add(multa); }
+
+    /** R$ 1 no primeiro dia, R$ 2 no segundo etc.; três dias acumulam R$ 6. */
+    public static double multaProgressiva(long dias) {
+        return dias <= 0 ? 0 : java.math.BigDecimal.valueOf(dias)
+                .multiply(java.math.BigDecimal.valueOf(dias + 1)).divide(java.math.BigDecimal.valueOf(2)).doubleValue();
     }
 
     public abstract void devolver();

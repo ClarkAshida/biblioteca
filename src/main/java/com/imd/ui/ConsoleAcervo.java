@@ -79,7 +79,8 @@ public final class ConsoleAcervo {
         var materiais = service.listar();
         if (materiais.isEmpty()) saida.println("Nenhum material cadastrado.");
         for (Material m : materiais) {
-            saida.printf("%d | %s | %s | ISBN %s | %s%n", m.getId(), m.getTitulo(), m.getAutor(), m.getIsbn(), m.consultarDisponibilidade() ? "Disponível" : "Indisponível");
+            saida.printf("%d | %s | %s | ISBN %s | %s%n", m.getId(), m.getTitulo(), m.getAutor(), m.getIsbn(), service.disponivelPara(m.getId(),usuario.getId()) ? "Disponível para você" : "Indisponível para você");
+            saida.printf("  Unidades destinadas à fila: %d%n",service.unidadesReservadas(m.getId()));
             if (m instanceof LivroFisico livro) {
                 for (Exemplar e : livro.getExemplares()) saida.printf("  Exemplar %s: %s%n", e.getCodigo(), e.isEmprestado() ? "emprestado" : "disponível");
             } else if (m instanceof EBook ebook) saida.printf("  Licenças: %d totais, %d em uso%n", ebook.getLicencasTotais(), ebook.getLicencasEmUso());

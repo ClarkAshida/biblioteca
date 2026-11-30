@@ -83,6 +83,7 @@ public final class ConsoleSalas {
                 }
             } catch (NoSuchElementException e) { return; }
               catch (NumberFormatException e) { saida.println("Entrada numérica inválida."); }
+              catch (java.time.format.DateTimeParseException e) { saida.println("Data ou horário inválido. Use AAAA-MM-DD e HH:mm."); }
               catch (BibliotecaException e) { saida.println(e.getMessage()); }
               catch (IllegalArgumentException e) { saida.println("Entrada inválida: " + e.getMessage()); }
               catch (SQLException e) { saida.println("Operação recusada pelo banco: " + e.getMessage()); }

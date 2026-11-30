@@ -14,6 +14,8 @@ public class EBook extends Material {
 
     public EBook(Long id, String titulo, String autor, String isbn, int licencasTotais, int licencasEmUso) {
         super(id, titulo, autor, isbn);
+        if (licencasTotais < 1 || licencasEmUso < 0 || licencasEmUso > licencasTotais)
+            throw new com.imd.exception.OperacaoInvalidaException("Quantidade de licenças inválida.");
         this.licencasTotais = licencasTotais;
         this.licencasEmUso = licencasEmUso;
     }
@@ -25,13 +27,27 @@ public class EBook extends Material {
 
     @Override
     public EmprestimoEbook criarEmprestimo(Leitor leitor) {
-        // TODO: Validar o leitor e criar um empréstimo digital.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+        leitor.validarNovoEmprestimo();
+        ocuparLicenca();
+        var emprestimo = new EmprestimoEbook(null, leitor, this, java.time.LocalDate.now());
+        leitor.adicionarEmprestimo(emprestimo);
+        return emprestimo;
     }
 
     public void revogarAcesso(EmprestimoEbook emprestimo) {
-        // TODO: Revogar o acesso e atualizar as licenças.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+        if (emprestimo == null || emprestimo.getEbook() != this)
+            throw new com.imd.exception.OperacaoInvalidaException("Empréstimo não pertence a este e-book.");
+        emprestimo.revogar();
+    }
+
+    public void ocuparLicenca() {
+        if (!consultarDisponibilidade()) throw new com.imd.exception.OperacaoInvalidaException("Não há licença disponível.");
+        licencasEmUso++;
+    }
+
+    public void liberarLicenca() {
+        if (licencasEmUso == 0) throw new com.imd.exception.OperacaoInvalidaException("Nenhuma licença em uso.");
+        licencasEmUso--;
     }
 
     public int getLicencasTotais() {

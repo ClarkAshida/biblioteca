@@ -16,25 +16,28 @@ public class EmprestimoEbook extends Emprestimo {
 
     @Override
     public void devolver() {
-        // TODO: Encerrar o empréstimo digital e liberar a licença.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+        finalizar(com.imd.enums.StatusEmprestimo.DEVOLVIDO);
     }
 
     @Override
     public void expirar() {
-        // TODO: Tratar o vencimento do acesso digital.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+        if (!LocalDate.now().isAfter(getDataPrevista())) throw new com.imd.exception.OperacaoInvalidaException("Acesso ainda está no prazo.");
+        finalizar(com.imd.enums.StatusEmprestimo.EXPIRADO);
     }
 
     public void revogar() {
-        // TODO: Revogar o acesso digital e liberar a licença.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+        finalizar(com.imd.enums.StatusEmprestimo.REVOGADO);
     }
 
     @Override
     public double calcularMulta() {
-        // TODO: Implementar o comportamento de multa dos e-books.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+        return 0;
+    }
+
+    private void finalizar(com.imd.enums.StatusEmprestimo status) {
+        exigirAtivo();
+        ebook.liberarLicenca();
+        encerrar(status);
     }
 
     public EBook getEbook() {

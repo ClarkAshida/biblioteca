@@ -30,7 +30,9 @@ public class ReservaSala {
         if (status != StatusReservaSala.RESERVADA) throw new IllegalArgumentException("Reserva não está disponível para check-in.");
         LocalTime agora = LocalTime.now();
         if (LocalDate.now().isBefore(data) || LocalDate.now().isAfter(data)) throw new IllegalArgumentException("Check-in permitido somente na data da reserva.");
-        if (agora.isBefore(horario.getInicio().minusMinutes(15)) || agora.isAfter(horario.getInicio().plusMinutes(15)))
+        var instante=data.atTime(agora);
+        var inicio=data.atTime(horario.getInicio());
+        if (instante.isBefore(inicio.minusMinutes(15)) || instante.isAfter(inicio.plusMinutes(15)) || !agora.isBefore(horario.getFim()))
             throw new IllegalArgumentException("Fora da janela de check-in.");
         horaCheckIn = agora;
         status = StatusReservaSala.EM_USO;

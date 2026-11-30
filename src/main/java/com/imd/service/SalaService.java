@@ -33,6 +33,7 @@ public final class SalaService {
 
     public void atualizar(long id, String identificacao, int capacidade, int tempoMaximo, StatusSala status) throws SQLException {
         if (status == null) throw new IllegalArgumentException("Status é obrigatório.");
+        if (capacidade < 1 || tempoMaximo < 1) throw new IllegalArgumentException("Capacidade e permanência devem ser positivas.");
         repository.atualizar(id, texto(identificacao, 100), capacidade, tempoMaximo, status);
     }
 
@@ -76,7 +77,7 @@ public final class SalaService {
         if (data == null || data.isBefore(LocalDate.now())) throw new IllegalArgumentException("A data da reserva não pode ser anterior a hoje.");
         if (inicio == null || fim == null || !inicio.isBefore(fim)) throw new IllegalArgumentException("Intervalo de horário inválido.");
         var sala = consultar(salaId);
-        if (sala.getStatus() == com.imd.enums.StatusSala.OCUPADA) throw new IllegalArgumentException("Sala está ocupada.");
+        if (data.equals(LocalDate.now()) && !inicio.isAfter(LocalTime.now())) throw new IllegalArgumentException("O horário de início deve estar no futuro.");
         long duracao = java.time.Duration.between(inicio, fim).toMinutes();
         if (duracao > sala.getTempoMaximoPermanencia()) throw new IllegalArgumentException("Reserva excede o tempo máximo de permanência da sala.");
         return repository.criarReserva(leitorId, salaId, data, inicio, fim);
@@ -95,11 +96,12 @@ public final class SalaService {
         if (data == null || data.isBefore(LocalDate.now())) return false;
         if (inicio == null || fim == null || !inicio.isBefore(fim)) return false;
         var sala = consultar(salaId);
-        if (sala.getStatus() == com.imd.enums.StatusSala.OCUPADA) return false;
+        if (data.equals(LocalDate.now()) && !inicio.isAfter(LocalTime.now())) return false;
+        if (java.time.Duration.between(inicio,fim).toMinutes()>sala.getTempoMaximoPermanencia()) return false;
         boolean horarioExiste = sala.getHorarios().stream().anyMatch(h -> !inicio.isBefore(h.getInicio()) && !fim.isAfter(h.getFim()));
         if (!horarioExiste) return false;
         return listarReservasPorSala(salaId).stream().noneMatch(r -> r.getData().equals(data)
-                && r.getStatus().name().equals("RESERVADA")
+                && (r.getStatus()==com.imd.enums.StatusReservaSala.RESERVADA || r.getStatus()==com.imd.enums.StatusReservaSala.EM_USO)
                 && inicio.isBefore(r.getHorario().getFim()) && fim.isAfter(r.getHorario().getInicio()));
     }
 

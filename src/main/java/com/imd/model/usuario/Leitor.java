@@ -29,8 +29,19 @@ public abstract class Leitor extends Usuario {
     public abstract int prazoEmprestimo();
 
     public boolean possuiMultasPendentes() {
-        // TODO: Consultar as multas pendentes do leitor.
-        throw new UnsupportedOperationException("Método ainda não implementado.");
+        return emprestimos.stream().flatMap(e -> e.getMultas().stream())
+                .anyMatch(m -> m.getStatus() == com.imd.enums.StatusMulta.PENDENTE);
+    }
+
+    public void adicionarEmprestimo(Emprestimo emprestimo) {
+        if (emprestimo.getLeitor() != this) throw new IllegalArgumentException("Empréstimo de outro leitor.");
+        if (!emprestimos.contains(emprestimo)) emprestimos.add(emprestimo);
+    }
+
+    public void validarNovoEmprestimo() {
+        if (possuiMultasPendentes()) throw new com.imd.exception.OperacaoInvalidaException("Leitor possui multa pendente.");
+        long ativos = emprestimos.stream().filter(e -> e.getStatus() == com.imd.enums.StatusEmprestimo.ATIVO).count();
+        if (ativos >= limiteEmprestimos()) throw new com.imd.exception.OperacaoInvalidaException("Limite de empréstimos atingido.");
     }
 
     public String getMatricula() {

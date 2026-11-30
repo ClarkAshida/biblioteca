@@ -13,6 +13,7 @@ public final class ConsoleLogin {
     private final Scanner entrada;
     private final PrintStream saida;
     private final AutenticacaoService autenticacao;
+    private boolean primeiraTela = true;
 
     public ConsoleLogin(Scanner entrada, PrintStream saida, AutenticacaoService autenticacao) {
         this.entrada = entrada; this.saida = saida; this.autenticacao = autenticacao;
@@ -27,6 +28,10 @@ public final class ConsoleLogin {
     public boolean executar() {
         for (int tentativa = 1; tentativa <= MAX_TENTATIVAS; tentativa++) {
             Tela.limpar(saida);
+            if (primeiraTela) {
+                Tela.mostrarAbertura(saida);
+                primeiraTela = false;
+            }
             saida.println("Sistema de Biblioteca");
             saida.println("(digite 0 no e-mail para encerrar)\n");
             String email = ler("E-mail");

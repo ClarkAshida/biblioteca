@@ -68,6 +68,14 @@ public class ReservaMaterial {
     public Instant getPrazoRetirada() { return prazoRetirada; }
     public StatusReservaMaterial getStatus() { return status; }
 
+    public static ReservaMaterial restaurar(long id, long leitorId, long materialId,
+            Instant solicitacao, Instant prazo, StatusReservaMaterial status) {
+        var reserva = new ReservaMaterial(id, leitorId, materialId, solicitacao);
+        reserva.prazoRetirada = prazo;
+        reserva.status = status;
+        return reserva;
+    }
+
     @Override
     public String toString() {
         return "ReservaMaterial{id=" + id + ", leitor=" + leitorId + ", material=" + materialId

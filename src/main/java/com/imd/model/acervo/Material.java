@@ -16,6 +16,8 @@ public abstract class Material {
     private final List<ReservaMaterial> reservas = new ArrayList<>();
 
     protected Material(Long id, String titulo, String autor, String isbn) {
+        if(titulo==null || titulo.isBlank() || autor==null || autor.isBlank() || isbn==null || isbn.isBlank())
+            throw new com.imd.exception.DadosInvalidosException("Título, autor e ISBN são obrigatórios.");
         this.id = id;
         this.titulo = titulo;
         this.autor = autor;
@@ -44,5 +46,10 @@ public abstract class Material {
 
     public List<ReservaMaterial> getReservas() {
         return List.copyOf(reservas);
+    }
+
+    public void adicionarReserva(ReservaMaterial reserva) {
+        if(id==null || reserva.getMaterialId()!=id) throw new IllegalArgumentException("Reserva de outro material.");
+        reservas.add(reserva);
     }
 }

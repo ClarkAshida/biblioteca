@@ -21,7 +21,7 @@ public final class AutenticacaoService {
         }
         // A mesma exceção vale para e-mail inexistente e senha errada,
         // para não revelar quais e-mails estão cadastrados.
-        usuarioLogado = usuarios.buscarPorEmail(email.trim())
+        usuarioLogado = usuarios.buscarPorEmail(email.trim().toLowerCase(java.util.Locale.ROOT))
             .filter(u -> u.autenticar(senha))
             .orElseThrow(CredenciaisInvalidasException::new);
         return usuarioLogado;

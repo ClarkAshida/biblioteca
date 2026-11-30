@@ -1,83 +1,177 @@
-# Biblioteca
+# 📚 Biblioteca CLI
 
-Sistema de gerenciamento de biblioteca para a disciplina de Linguagem de Programação II.
-Base em Java 21, Maven, console e JDBC com H2 embarcado, sem Docker ou servidor externo.
+Gestão de acervo físico e digital, empréstimos, reservas e salas de estudo pelo terminal.
 
-## Executar
+![Java 21](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge)
+![Maven Wrapper](https://img.shields.io/badge/Maven-Wrapper-C71A36?style=for-the-badge&logo=apachemaven&logoColor=white)
+![JDBC](https://img.shields.io/badge/JDBC-007396?style=for-the-badge)
+![H2](https://img.shields.io/badge/H2-Database-09476B?style=for-the-badge)
+![JUnit 5](https://img.shields.io/badge/JUnit-5-25A162?style=for-the-badge&logo=junit5&logoColor=white)
 
-Instale um JDK 21 ou superior e configure `JAVA_HOME` para a pasta do JDK.
-O Maven Wrapper está incluído; na primeira execução ele baixa Maven e dependências.
-Execute os comandos a partir da raiz do projeto.
+- **Disciplina:** Linguagem de Programação II — Unidade 03
+- **Professor:** Jerffeson Gomes Dutra
+- **Repositório:** [ClarkAshida/biblioteca](https://github.com/ClarkAshida/biblioteca)
 
-Se o Maven informar que `JAVA_HOME` não está definido, configure-o na sessão do
-PowerShell. Nesta máquina, o JDK 21 está instalado no caminho abaixo; nos outros
-computadores, use o caminho da instalação de cada integrante:
+### Equipe
+
+| Nome completo                    | Matrícula   |
+| :------------------------------- | :---------: |
+| Flávio Alexandre Orrico Severiano | 20250025696 |
+
+## Sumário
+
+- [Execução e primeiro acesso](#execução-e-primeiro-acesso)
+- [Funcionalidades e perfis](#funcionalidades-e-perfis)
+- [Regras de negócio](#regras-de-negócio)
+- [Orientação a objetos](#orientação-a-objetos)
+- [Cinco situações de risco](#cinco-situações-de-risco)
+- [Regras não implementadas](#regras-não-implementadas)
+- [Documentos](#documentos)
+
+## Execução e primeiro acesso
+
+Instale **JDK 21 ou superior**, configure `JAVA_HOME` e execute pela raiz do projeto. A primeira execução precisa de internet para baixar Maven e dependências; não é necessário instalar Maven ou um servidor de banco separadamente.
+
+| Ação | Windows — PowerShell | Linux/macOS |
+| --- | --- | --- |
+| Executar | `.\mvnw.cmd compile exec:java` | `sh ./mvnw compile exec:java` |
+| Testar | `.\mvnw.cmd test` | `sh ./mvnw test` |
+
+No IntelliJ, importe o `pom.xml`, selecione JDK 21 ou superior e execute `com.imd.Main`.
+
+### Contas de demonstração
+
+A seed cria **5 usuários, 5 livros com 10 exemplares, 3 e-books e 3 salas com equipamentos e horários**. Empréstimos, multas e reservas são criados pelo uso do sistema.
+
+| Tipo | E-mail | Senha |
+| --- | --- | --- |
+| Bibliotecário | `admin@biblioteca.com` | `admin123` |
+| Aluno | `flavio@gmail.com` | `flavio123` |
+| Aluno | `ana@biblioteca.com` | `aluno123` |
+| Professor | `carlos@biblioteca.com` | `professor123` |
+| Bibliotecária | `marina@biblioteca.com` | `biblio123` |
+
+### Persistência e reset
+
+O H2 salva os dados em `data/biblioteca.mv.db`, mantendo-os entre execuções. A conexão é definida em [`banco.properties`](src/main/resources/banco.properties).
+
+Para recomeçar, **encerre a aplicação** e execute no PowerShell:
 
 ```powershell
-$env:JAVA_HOME = "$env:USERPROFILE\.jdks\temurin-21.0.11"
-```
-
-```powershell
+Remove-Item -LiteralPath .\data\biblioteca.mv.db
 .\mvnw.cmd compile exec:java
 ```
 
-No Linux/macOS, use `sh ./mvnw` no lugar de `.\mvnw.cmd`.
-No IntelliJ, importe o `pom.xml`, selecione JDK 21 e execute `com.imd.Main`.
+Isso apaga os cadastros e históricos locais. Na abertura seguinte, o esquema e os exemplos são recriados.
 
-O console permite navegar pelos módulos e voltar ao menu principal. As operações
-estão identificadas como **em desenvolvimento**, para cada integrante conectar
-sua implementação. O banco é inicializado ao abrir o programa, mas o console
-ainda não consulta nem altera seus dados.
+## Funcionalidades e perfis
 
-## Banco de dados
+- **Leitor — aluno ou professor:** consulta acervo e salas, realiza empréstimos para si, consulta e renova seus empréstimos e gerencia suas reservas e acessos digitais.
+- **Bibliotecário:** também gerencia cadastros, realiza empréstimos para outros leitores, registra devoluções físicas, quita multas, revoga acessos digitais e gera relatórios.
 
-A configuração está em `src/main/resources/banco.properties`:
+O bibliotecário acumula permissões de leitor. Alunos e professores podem receber o perfil adicional de bibliotecário, mantendo suas regras de empréstimo.
 
-```properties
-biblioteca.jdbc.url=jdbc:h2:mem:biblioteca;DB_CLOSE_DELAY=-1
-biblioteca.jdbc.usuario=sa
-biblioteca.jdbc.senha=
+| Nº | Funcionalidade |
+| --- | --- |
+| 01 | Login, logout e controle de permissões |
+| 02 | CRUD de usuários e concessão do perfil de bibliotecário |
+| 03 | CRUD de livros físicos e e-books |
+| 04 | Cadastro, consulta e exclusão de exemplares; gestão das licenças digitais |
+| 05 | CRUD de salas e gestão de equipamentos e horários |
+| 06 | Consulta de disponibilidade de materiais considerando o leitor e a fila |
+| 07 | Empréstimo de exemplar físico |
+| 08 | Empréstimo digital com consumo de licença |
+| 09 | Devolução física com apuração de multa progressiva |
+| 10 | Encerramento e revogação de acesso digital |
+| 11 | Renovação conforme perfil, estado, multas e fila |
+| 12 | Consulta de empréstimos e multas; quitação de multa |
+| 13 | Solicitação de reserva de material e consulta da fila |
+| 14 | Cancelamento de reserva e liberação ao próximo leitor |
+| 15 | Consulta de disponibilidade e reserva de sala por data e intervalo |
+| 16 | Check-in, check-out e cancelamento de reserva de sala |
+| 17 | Processamento automático de vencimentos de acessos e reservas |
+| 18 | Relatórios por período: atrasos/multas, ocupação de salas e utilização de e-books |
+
+Os itens 06–18 envolvem consultas, regras ou interação entre classes além do CRUD básico.
+
+## Regras de negócio
+
+### Limites e prazos
+
+| Tipo de leitor | Limite de empréstimos ativos | Prazo e extensão por renovação |
+| --- | :---: | :---: |
+| Aluno | 3 | 15 dias |
+| Professor | 5 | 30 dias |
+| Bibliotecário cadastrado como tipo próprio | 3 | 15 dias |
+
+O limite considera materiais físicos e digitais em conjunto. A renovação acrescenta o prazo do leitor à data prevista atual.
+
+### Regras implementadas
+
+1. Novos empréstimos respeitam o limite e o prazo do tipo de leitor.
+2. Multas pendentes bloqueiam novos empréstimos e renovações.
+3. Um exemplar não pode ter dois empréstimos ativos simultâneos.
+4. Empréstimos digitais não podem ultrapassar o número de licenças.
+5. A multa física é apurada na devolução: R$ 1 no primeiro dia de atraso, R$ 2 no segundo e assim por diante. O acumulado é `dias × (dias + 1) ÷ 2`: três dias geram R$ 6.
+6. E-books vencidos têm o acesso encerrado e a licença liberada, sem multa. Livros físicos continuam emprestados até a devolução.
+7. Reservas de material seguem a ordem de solicitação, com ID como desempate. Cada oportunidade de retirada dura 24 horas; ao vencer, passa ao próximo leitor.
+8. Unidades destinadas a reservas disponíveis não podem ser emprestadas a terceiros. Devoluções e novas unidades disponíveis atualizam a fila.
+9. Outro leitor na fila ativa bloqueia a renovação. Empréstimos encerrados não podem ser renovados nem encerrados novamente.
+10. Não é permitido duplicar reserva ativa do mesmo material, reservar material já emprestado ao próprio leitor ou reservar quando há unidade livre para empréstimo.
+11. Licenças não podem ser reduzidas abaixo das utilizadas e reservadas. O último exemplar não pode ser excluído isoladamente, nem uma unidade comprometida com reserva disponível.
+12. A exclusão de materiais ou exemplares é recusada se violar vínculos persistidos com empréstimos ou reservas.
+13. Reservas de sala devem respeitar os horários cadastrados e a permanência máxima, sem sobreposição na mesma sala ou conflito de horários para o leitor.
+14. O check-in exige reserva do próprio leitor, na data correta, até 15 minutos antes ou depois do início e antes do fim do intervalo.
+15. Reserva de sala em uso não pode ser cancelada: deve ser finalizada por check-out ou pela rotina de limite de utilização.
+16. Operações administrativas são restritas ao bibliotecário; leitores não podem consultar ou renovar empréstimos de terceiros.
+
+Os vencimentos são processados na abertura e a cada 30 segundos enquanto a aplicação está aberta. Com ela fechada, os prazos persistidos são reavaliados na próxima inicialização.
+
+## Orientação a objetos
+
+O pacote `model` contém **22 classes de domínio**, sem contar enums, serviços, telas, repositórios ou infraestrutura. As entidades usam atributos privados e operações de negócio; as coleções expostas impedem alteração direta das listas internas.
+
+### Polimorfismo
+
+| Hierarquia do projeto | Comportamento específico |
+| --- | --- |
+| `Material` → `LivroFisico` / `EBook` | Disponibilidade e empréstimo por exemplar livre ou licença digital |
+| `Leitor` → `Aluno` / `Professor` | Limites e prazos diferentes para o mesmo fluxo de empréstimo |
+| `Emprestimo` → `EmprestimoFisico` / `EmprestimoEbook` | Encerramento físico com possível multa ou digital com liberação de licença, sem multa |
+
+### Estados dinâmicos
+
+```text
+Empréstimo físico:  ATIVO → DEVOLVIDO
+Empréstimo digital: ATIVO → DEVOLVIDO | EXPIRADO | REVOGADO
+Multa:             PENDENTE → PAGA
+Reserva material:  AGUARDANDO → DISPONIVEL → CONCLUIDA | EXPIRADA
+                   AGUARDANDO | DISPONIVEL → CANCELADA
+Reserva de sala:   RESERVADA → EM_USO → FINALIZADA
+                   RESERVADA → CANCELADA | EXPIRADA
 ```
 
-O `schema.sql` cria as tabelas vazias ao iniciar o programa. Os dados são descartados
-ao encerrar a aplicação. `DB_CLOSE_DELAY=-1` mantém o banco disponível entre a abertura
-e o fechamento das conexões durante a mesma execução.
+As operações validam o estado antes da transição. Ao emprestar material reservado, `EmprestimoMultaService` coordena leitor, material, exemplar/licença e reserva, gravando o conjunto na mesma transação. Uma falha provoca rollback.
 
-O SQL define as tabelas, IDs automáticos, campos obrigatórios, chaves e relacionamentos.
-`GENERATED BY DEFAULT AS IDENTITY` é a sintaxe usada pelo H2 para gerar os IDs.
-As validações de negócio, como limites de licenças e impedimento de reservas ou
-empréstimos simultâneos, serão implementadas nos módulos Java.
+A organização segue **console → serviços → repositórios JDBC → H2**, com os modelos representando o domínio. Exceções próprias, como `AcessoNegadoException`, `ReservaInvalidaException` e `OperacaoInvalidaException`, representam recusas de negócio e são tratadas no console.
 
-## Estado da base
+## Cinco situações de risco/Estudos de caso
 
-- Classes, heranças, associações e seis enums do [diagrama](docs/diagrama_biblioteca.png).
-- Hierarquias e assinaturas para os polimorfismos de leitores e materiais/empréstimos.
-- Modelos com atributos, associações, construtores e getters; métodos de negócio com `TODO`.
-- Esquema SQL e fábrica de conexões JDBC.
-- Console inicial com navegação e testes da base.
+> em construção.
 
-Os modelos estão agrupados em `model.usuario`, `model.acervo`, `model.emprestimo`,
-`model.reserva`, `model.sala` e `model.relatorio`.
+## Regras não implementadas
 
-Login no console, CRUD completo, escrita de empréstimos/reservas, coordenação FIFO,
-processamento automático de vencimentos e relatórios são as próximas entregas da equipe.
-As camadas de repositório e serviço serão criadas pelos responsáveis conforme
-cada módulo for desenvolvido; esta base não antecipa suas interfaces ou implementações.
-Os construtores apenas inicializam os dados e as referências, sem executar operações
-de negócio ou atualizar objetos relacionados. Métodos abstratos têm apenas a assinatura;
-métodos concretos de negócio lançam `UnsupportedOperationException` até a implementação
-pelo responsável. Validações, cálculos, autenticação, transições de estado e persistência
-serão desenvolvidos nos módulos.
+Possibilidades de evolução identificadas, **não disponíveis na versão atual**:
 
-antes de iniciar um módulo. Os [requisitos](docs/requisitos.md) e o diagrama continuam
-sendo as referências do projeto.
+| Regra proposta | Comportamento atual |
+| --- | --- |
+| Limitar renovações consecutivas de um empréstimo | Valida estado, multa e fila, mas não conta renovações. |
+| Bloquear novos empréstimos por livro físico vencido, antes da devolução | O bloqueio depende de multa pendente registrada na devolução. |
+| Suspender temporariamente leitores após faltas repetidas em reservas de sala | A reserva expira sem penalidade acumulada. |
+| Limitar participantes de uma reserva à capacidade da sala | A capacidade é cadastrada e exibida; não há lista de participantes. |
 
-## Verificação
+## Documentos
 
-```powershell
-.\mvnw.cmd test
-```
-
-Os testes verificam a infraestrutura do banco, restrições SQL, rollback e navegação
-do console. Os testes de negócio serão desenvolvidos por cada responsável ao implementar
-seu módulo.
+- [Enunciado do trabalho](docs/trabalho.pdf)
+- [Requisitos do sistema](docs/requisitos.md)
+- [Diagrama de classes](docs/diagrama_biblioteca.png)

@@ -83,4 +83,49 @@ class SalaTest {
         assertThrows(IllegalArgumentException.class, () ->
                 salas.criarReserva(alunoId, salaId, dia, LocalTime.of(10, 30), LocalTime.of(11, 30)));
     }
+
+    @Test void checkInCheckOutEHistoricoDeOcupacao() throws Exception {
+        var repo=new SalaRepository(fabrica);
+        long sala=salas.cadastrar("Ciclo",4,60);
+        salas.cadastrarHorario(sala,LocalTime.of(8,0),LocalTime.of(18,0));
+        long aluno=usuarios.salvar(new Aluno(null,"Dani","dani@teste.com","hash","Dani","TI"));
+        long reserva=repo.criarReserva(aluno,sala,LocalDate.now(),LocalTime.of(9,0),LocalTime.of(10,0));
+        assertThrows(IllegalArgumentException.class,()->salas.checkOut(reserva,aluno,LocalTime.of(9,30)));
+        assertThrows(IllegalArgumentException.class,()->salas.checkIn(reserva,aluno+1,LocalTime.of(9,0)));
+        salas.checkIn(reserva,aluno,LocalTime.of(9,0));
+        assertEquals(com.imd.enums.StatusSala.OCUPADA,salas.consultar(sala).getStatus());
+        assertThrows(IllegalArgumentException.class,()->salas.cancelarReserva(reserva,aluno));
+        assertThrows(IllegalArgumentException.class,()->salas.checkIn(reserva,aluno,LocalTime.of(9,0)));
+        salas.checkOut(reserva,aluno,LocalTime.of(9,30));
+        assertEquals(StatusReservaSala.FINALIZADA,salas.consultarReserva(reserva).getStatus());
+        assertEquals(com.imd.enums.StatusSala.LIVRE,salas.consultar(sala).getStatus());
+        var relatorio=new com.imd.model.relatorio.RelatorioOcupacaoSalas(new Banco(fabrica));
+        assertTrue(relatorio.gerar(LocalDate.now(),LocalDate.now()).contains("30 min"));
+    }
+
+    @Test void expiracaoLiberaSalaEEncerraUsoNoLimite() throws Exception {
+        var repo=new SalaRepository(fabrica);
+        long sala=salas.cadastrar("Vencimento",4,60);
+        salas.cadastrarHorario(sala,LocalTime.of(8,0),LocalTime.of(18,0));
+        long aluno=usuarios.salvar(new Aluno(null,"Eva","eva@teste.com","hash","Eva","TI"));
+        long expirada=repo.criarReserva(aluno,sala,LocalDate.now(),LocalTime.of(8,0),LocalTime.of(9,0));
+        repo.expirarReservasNaoUtilizadas(LocalDate.now(),LocalTime.of(9,0));
+        assertEquals(StatusReservaSala.EXPIRADA,salas.consultarReserva(expirada).getStatus());
+        assertEquals(com.imd.enums.StatusSala.LIVRE,salas.consultar(sala).getStatus());
+        long emUso=repo.criarReserva(aluno,sala,LocalDate.now(),LocalTime.of(10,0),LocalTime.of(11,0));
+        salas.checkIn(emUso,aluno,LocalTime.of(10,0));
+        repo.expirarReservasNaoUtilizadas(LocalDate.now(),LocalTime.of(11,0));
+        assertEquals(StatusReservaSala.FINALIZADA,salas.consultarReserva(emUso).getStatus());
+        assertEquals(LocalTime.of(11,0),salas.consultarReserva(emUso).getHoraCheckOut());
+    }
+
+    @Test void cancelarUmaReservaNaoLiberaSalaComOutraReserva() throws Exception {
+        long sala=salas.cadastrar("Fila de horários",4,60);
+        salas.cadastrarHorario(sala,LocalTime.of(8,0),LocalTime.of(18,0));
+        long aluno=usuarios.salvar(new Aluno(null,"Fabi","fabi@teste.com","hash","Fabi","TI"));
+        long primeira=salas.criarReserva(aluno,sala,LocalDate.now().plusDays(1),LocalTime.of(8,0),LocalTime.of(9,0));
+        salas.criarReserva(aluno,sala,LocalDate.now().plusDays(1),LocalTime.of(10,0),LocalTime.of(11,0));
+        salas.cancelarReserva(primeira,aluno);
+        assertEquals(com.imd.enums.StatusSala.RESERVADA,salas.consultar(sala).getStatus());
+    }
 }
