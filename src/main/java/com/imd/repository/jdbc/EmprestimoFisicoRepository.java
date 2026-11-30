@@ -15,6 +15,7 @@ import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 public class EmprestimoFisicoRepository {
@@ -22,10 +23,28 @@ public class EmprestimoFisicoRepository {
     private final FabricaConexoes fabrica;
 
     public EmprestimoFisicoRepository(FabricaConexoes fabrica) {
-        this.fabrica = fabrica;
+        this.fabrica = Objects.requireNonNull(fabrica, "FabricaConexoes não pode ser nula.");
     }
 
     public long salvar(EmprestimoFisico emprestimo, LocalDate dataPrevista) throws SQLException {
+        Objects.requireNonNull(emprestimo, "Empréstimo não pode ser nulo.");
+        Objects.requireNonNull(dataPrevista, "Data prevista não pode ser nula.");
+        if (emprestimo.getLeitor() == null || emprestimo.getLeitor().getId() == null) {
+            throw new IllegalArgumentException("Leitor do empréstimo é obrigatório.");
+        }
+        if (emprestimo.getMaterial() == null || emprestimo.getMaterial().getId() == null) {
+            throw new IllegalArgumentException("Material do empréstimo é obrigatório.");
+        }
+        if (emprestimo.getExemplar() == null || emprestimo.getExemplar().getCodigo() == null || emprestimo.getExemplar().getCodigo().isBlank()) {
+            throw new IllegalArgumentException("Exemplar do empréstimo é obrigatório.");
+        }
+        if (emprestimo.getDataInicio() == null) {
+            throw new IllegalArgumentException("Data de início do empréstimo é obrigatória.");
+        }
+        if (emprestimo.getStatus() == null) {
+            throw new IllegalArgumentException("Status do empréstimo é obrigatório.");
+        }
+
         String sql = """
                 INSERT INTO emprestimos(tipo, leitor_id, material_id, exemplar_codigo, data_inicio, data_prevista, data_encerramento, status)
                 VALUES ('FISICO', ?, ?, ?, ?, ?, ?, ?)
@@ -34,7 +53,7 @@ public class EmprestimoFisicoRepository {
              PreparedStatement s = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             s.setLong(1, emprestimo.getLeitor().getId());
             s.setLong(2, emprestimo.getMaterial().getId());
-            s.setString(3, emprestimo.getExemplar().getCodigo());
+            s.setString(3, emprestimo.getExemplar().getCodigo().trim());
             s.setDate(4, Date.valueOf(emprestimo.getDataInicio()));
             s.setDate(5, Date.valueOf(dataPrevista));
             s.setDate(6, emprestimo.getDataEncerramento() != null ? Date.valueOf(emprestimo.getDataEncerramento()) : null);
@@ -51,6 +70,9 @@ public class EmprestimoFisicoRepository {
 
     public void atualizarEstado(long emprestimoId, LocalDate dataPrevista, LocalDate dataEncerramento, StatusEmprestimo status)
             throws SQLException {
+        Objects.requireNonNull(dataPrevista, "Data prevista não pode ser nula.");
+        Objects.requireNonNull(status, "Status do empréstimo não pode ser nulo.");
+
         String sql = """
                 UPDATE emprestimos
                 SET data_prevista = ?, data_encerramento = ?, status = ?
@@ -115,7 +137,7 @@ public class EmprestimoFisicoRepository {
     }
 
     public int contarEmprestimosAtivosPorLeitor(long leitorId) throws SQLException {
-        String sql = "SELECT COUNT(*) FROM emprestimos WHERE leitor_id = ? AND status = 'ATIVO'";
+        String sql = "SELECT COUNT(*) FROM emprestimos WHERE leitor_id = ? AND status = 'ATIVO' AND tipo = 'FISICO'";
         try (Connection c = fabrica.abrirConexao();
              PreparedStatement s = c.prepareStatement(sql)) {
             s.setLong(1, leitorId);
@@ -127,13 +149,17 @@ public class EmprestimoFisicoRepository {
     }
 
     public void marcarExemplarEmprestado(String codigoExemplar, boolean emprestado) throws SQLException {
+        if (codigoExemplar == null || codigoExemplar.isBlank()) {
+            throw new IllegalArgumentException("Código do exemplar não pode ser vazio.");
+        }
+
         String sql = "UPDATE exemplares SET emprestado = ? WHERE codigo = ?";
         try (Connection c = fabrica.abrirConexao();
              PreparedStatement s = c.prepareStatement(sql)) {
             s.setBoolean(1, emprestado);
-            s.setString(2, codigoExemplar);
+            s.setString(2, codigoExemplar.trim());
             if (s.executeUpdate() == 0) {
-                throw new IllegalArgumentException("Exemplar não encontrado: " + codigoExemplar);
+                throw new IllegalArgumentException("Exemplar não encontrado: " + codigoExemplar.trim());
             }
         }
     }
@@ -152,13 +178,16 @@ public class EmprestimoFisicoRepository {
         );
         livro.adicionarExemplar(exemplar);
 
+        Date inicio = r.getDate("data_inicio");
+        Date prevista = r.getDate("data_prevista");
         Date enc = r.getDate("data_encerramento");
+
         return new RegistroEmprestimoFisico(
                 r.getLong("id"),
                 r.getLong("leitor_id"),
                 exemplar,
-                r.getDate("data_inicio").toLocalDate(),
-                r.getDate("data_prevista").toLocalDate(),
+                inicio != null ? inicio.toLocalDate() : null,
+                prevista != null ? prevista.toLocalDate() : null,
                 enc != null ? enc.toLocalDate() : null,
                 StatusEmprestimo.valueOf(r.getString("status"))
         );

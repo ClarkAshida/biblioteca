@@ -16,6 +16,7 @@ class AcervoTest {
     @BeforeEach void preparar() throws Exception {
         fabrica = new FabricaConexoes("jdbc:h2:mem:" + UUID.randomUUID() + ";DB_CLOSE_DELAY=-1", "sa", "");
         new InicializadorBanco(fabrica).inicializar();
+        new InicializadorBanco(FabricaConexoes.padrao()).inicializar();
         service = new AcervoService(new AcervoRepository(fabrica));
     }
     @Test void crudFisicoEDigital() throws Exception {
@@ -56,8 +57,25 @@ class AcervoTest {
     }
     @Test void consoleCadastraEConsulta() {
         var buffer = new ByteArrayOutputStream();
-        new ConsoleBiblioteca(new Scanner("2\n2\nLivro\nAutor\n123\nA\n1\n0\n0\n"), new PrintStream(buffer), service).executar();
-        assertTrue(buffer.toString().contains("Livro cadastrado"));
-        assertTrue(buffer.toString().contains("Exemplar A"));
+        String roteiro = """
+                admin@biblioteca.com
+                admin123
+
+                2
+                2
+                Livro
+                Autor
+                123
+                A
+
+                1
+
+                0
+                0
+                """;
+        new ConsoleBiblioteca(new Scanner(roteiro), new PrintStream(buffer), service).executar();
+        String saida = buffer.toString();
+        assertTrue(saida.contains("Livro cadastrado"), () -> "Saída:\n" + saida);
+        assertTrue(saida.contains("Exemplar A"));
     }
 }
