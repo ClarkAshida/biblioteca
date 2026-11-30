@@ -14,9 +14,13 @@ Gestão de acervo físico e digital, empréstimos, reservas e salas de estudo pe
 
 ### Equipe
 
-| Nome completo                    | Matrícula   |
-| :------------------------------- | :---------: |
-| Flávio Alexandre Orrico Severiano | 20250025696 |
+| Nome completo                                 | Matrícula   |
+| :-------------------------------------------- | :---------: |
+| Alex Eduardo Nascimento da Apresentacao        | 20250066518 |
+| Flávio Alexandre Orrico Severiano              | 20250025696 |
+| João Paulo Silva de Paiva                      | 20250065510 |
+| Jose Mario Nobrega Jales Dantas                | 20250051041 |
+| Vinicius Kauã Gomes da Silva                   | 20250035404 |
 
 ## Sumário
 
