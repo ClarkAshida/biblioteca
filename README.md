@@ -161,8 +161,64 @@ A organização segue **console → serviços → repositórios JDBC → H2**, c
 
 ## Cinco situações de risco/Estudos de caso
 
-> em construção.
+1. Listagem lenta do acervo com muitas leituras.
 
+   Situação: Dezenas de leitores consultam o acervo ao mesmo tempo.
+   
+   Problema: Para cada material listado, `AcervoService.disponivelPara()` abre uma transação, processa expirações e recarrega exemplares e reservas do banco. Uma simples consulta acaba escrevendo no banco.
+   Impacto: O tempo da listagem cresce com o tamanho do acervo, e as consultas disputam o banco com empréstimos e devoluções.
+   
+   MItigação: cache em memória da lista de materiais, com validade curta e invalidado sempre que o acervo muda (cadastro, edição, exclusão, empréstimo, devolução). A decisão de emprestar nunca usa o cache e sempre confere o banco. O tratamento de vencimentos fica só na RotinasBiblioteca, fora da consulta.
+   
+   Classes: `AcervoService`, `AcervoRepository`, `ReservaMaterialService`, `RotinasBiblioteca`.
+
+2. Empréstimo duplicado e disputa pelo último exemplar.
+
+   Situação: O leitor confirma o mesmo empréstimo duas vezes seguidas enquanto outro leitor disputa o último exemplar do mesmo livro.
+   
+   Problema: `EmprestimoMultaService.emprestar()` não confere se o leitor já tem aquele material ativo. Além disso, a marcação do exemplar como emprestado não verifica se ele ainda estava livre, e o contador de licenças do e-book é gravado a partir de um valor lido antes.
+   
+   Impacto: O mesmo leitor consome dois exemplares do título, dois leitores recebem o mesmo exemplar e o contador de licenças fica errado.
+   
+   Mitigação: recusar empréstimo duplicado do mesmo material pelo mesmo leitor, e fazer a marcação do exemplar e da licença de forma condicional (só se ainda estiverem disponíveis), conferindo se a alteração realmente ocorreu. Caso contrário, lançar uma exceção própria, como `ExemplarIndisponivelException` ou `LicencaIndisponivelException`.
+   
+   Classes: `EmprestimoMultaService`, `LivroFisico`, `Exemplar`, `EBook`, `EmprestimoRepository`.
+
+3. Monolito e evolução para microsserviços.
+
+   Situação: O sistema cresce (mais unidades, mais leitores, relatórios pesados) e precisa escalar partes separadamente.
+   
+   Problema: tudo roda em um único processo, com banco H2 em arquivo que aceita uma só aplicação conectada. Os módulos criam uns aos outros diretamente: `AcervoService` instancia o `ReservaMaterialService`, e `ConsoleBiblioteca` monta todos os services. Uma mesma transação atravessa acervo, empréstimos e reservas.
+   
+   Impacto: Não dá para rodar várias instâncias nem escalar só o acervo. Uma tarefa pesada como `processarPendencias()`, que varre todos os empréstimos, deixa o sistema inteiro lento, e extrair um módulo exigiria reescrever classes.
+   
+   Mitigação: Separar primeiro as partes mais independentes, como as salas (`SalaService`) e os relatórios, em serviços próprios que se comunicam por API. O acervo, os empréstimos e as reservas continuam juntos, porque `EmprestimoMultaService.emprestar()` precisa que os três mudem na mesma transação. Antes disso, os módulos devem depender de interfaces em vez de se criarem uns aos outros.
+   
+   Classes: `ConsoleBiblioteca`, `AcervoService`, `EmprestimoMultaService`, `SalaService`, `RotinasBiblioteca`.
+
+4. Escalada de privilégios e conta que muda de situação.
+   
+   Situação: um aluno se forma, um professor deixa a universidade ou um bibliotecário é desligado. A pessoa continua com a senha e, no caso do bibliotecário, com o perfil que recebeu.
+   
+   Problema: Usuario não tem estado da conta (ativa, suspensa, desligada), então o sistema confia só no perfil. O `UsuarioService` consegue conceder o perfil de bibliotecário, mas não revogá-lo. O `AutenticacaoService` guarda o usuário carregado no login, e `temPermissao()` continua valendo mesmo que o perfil mude no banco depois. Além disso, a autorização de AcervoService e SalaService está só nas telas, e `listarReservasPorUsuario()` aceita o ID de qualquer pessoa.
+   
+   Impacto: um ex-aluno continua pegando livros e acumulando multas que ninguém cobra. Um ex-bibliotecário mantém acesso a cadastro, multas e relatórios. Quem escrever outra interface (por exemplo, web) sobre os services herda as brechas, porque eles não se protegem sozinhos. Um leitor pode consultar as reservas de outro.
+   
+   Mitigação: adicionar um estado de conta em Usuario, checado no login e em cada operação, de modo que conta desligada ou suspensa perde todas as permissões, seja qual for o perfil. Criar a revogação de perfil. Revalidar as permissões no banco nas operações sensíveis, em vez de confiar no objeto carregado no login. Mover a checagem de permissão para dentro dos services, para que a autorização não dependa da tela, e restringir as consultas por ID ao próprio usuário, a menos que ele tenha permissão de gestão.
+   
+   Classes: `Usuario`, `UsuarioService`, `AutenticacaoService`, `AcervoService`, `SalaService`.
+
+5. Pico de escrita no início do semestre.
+
+   Situação: na primeira semana de aula e na véspera de provas, centenas de alunos emprestam livros e reservam salas ao mesmo tempo.
+
+   Problema: todas as operações de escrita de sala (reservar, check-in, check-out, cancelar, expirar) passam por um bloqueio único (`controle_operacoes`), mesmo quando envolvem salas diferentes. A cada uma delas, `sincronizarStatus()` reescreve o status de todas as salas. Do lado dos empréstimos, `processarPendencias()` varre todos os empréstimos antes de cada operação, e a `RotinasBiblioteca` repete isso a cada 30 segundos, disputando o mesmo bloqueio. Além disso, o banco H2 em arquivo aceita um único processo.
+
+   Impacto: a fila de operações cresce junto com o número de usuários, e cada escrita fica mais lenta quanto maior o sistema. No balcão, o atendimento trava justamente nos horários de maior movimento.
+
+   Mitigação: trocar o bloqueio global por um bloqueio só na sala afetada (o FOR UPDATE da linha da sala já existe) e atualizar apenas o status dessa sala. Tirar a varredura de vencimentos do caminho de cada operação e deixá-la na rotina periódica, consultando só o que realmente venceu. Reaproveitar conexões com um pool. Em escala maior, migrar para um banco servidor e dividir as escritas por unidade ou campus (cada uma com seu banco), com uma fila para absorver os picos. Para comprovar o ganho, rodar um teste de carga simulando muitos usuários simultâneos, antes e depois.
+   
+   
 ## Regras não implementadas
 
 Possibilidades de evolução identificadas, **não disponíveis na versão atual**:
