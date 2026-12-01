@@ -159,7 +159,7 @@ As operações validam o estado antes da transição. Ao emprestar material rese
 
 A organização segue **console → serviços → repositórios JDBC → H2**, com os modelos representando o domínio. Exceções próprias, como `AcessoNegadoException`, `ReservaInvalidaException` e `OperacaoInvalidaException`, representam recusas de negócio e são tratadas no console.
 
-## Cinco situações de risco/Estudos de caso
+## Cinco situações de risco
 
 1. Listagem lenta do acervo com muitas leituras.
 
@@ -217,6 +217,8 @@ A organização segue **console → serviços → repositórios JDBC → H2**, c
    Impacto: a fila de operações cresce junto com o número de usuários, e cada escrita fica mais lenta quanto maior o sistema. No balcão, o atendimento trava justamente nos horários de maior movimento.
 
    Mitigação: trocar o bloqueio global por um bloqueio só na sala afetada (o FOR UPDATE da linha da sala já existe) e atualizar apenas o status dessa sala. Tirar a varredura de vencimentos do caminho de cada operação e deixá-la na rotina periódica, consultando só o que realmente venceu. Reaproveitar conexões com um pool. Em escala maior, migrar para um banco servidor e dividir as escritas por unidade ou campus (cada uma com seu banco), com uma fila para absorver os picos. Para comprovar o ganho, rodar um teste de carga simulando muitos usuários simultâneos, antes e depois.
+
+   Classes: `SalaRepository`, `SalaService`, `EmprestimoMultaService`, `RotinasBiblioteca`, `ReservaSala`.
    
    
 ## Regras não implementadas
